@@ -8,6 +8,7 @@ from .views import (
     PatientOrGeneralLoginView,
     PatientRegisterView,
     StaffDirectoryAndProvisionView,
+    StaffAccountToggleActiveView,
     StaffLoginView,
     UpdatePasswordView,
 )
@@ -28,6 +29,7 @@ urlpatterns = [
     path("password-recovery/", PasswordRecoveryRequestView.as_view(), name="auth-password-recovery"),
     path("password-update/", UpdatePasswordView.as_view(), name="auth-password-update"),
     path("staff-accounts/", StaffDirectoryAndProvisionView.as_view(), name="auth-staff-accounts"),
+    path("staff-accounts/<uuid:pk>/toggle-active/", StaffAccountToggleActiveView.as_view(), name="auth-staff-toggle-active"),
     path("offline-devices/", OfflineDeviceListAndRegisterView.as_view(), name="auth-offline-devices"),
     path("offline-devices/<uuid:pk>/revoke/", OfflineDeviceRevokeView.as_view(), name="auth-offline-device-revoke"),
     path("offline-sync/", OfflineBatchSyncView.as_view(), name="auth-offline-sync"),

@@ -39,6 +39,7 @@ import {
   PHARMACY_ROLES,
   REFERRAL_ROLES,
   ROLE_LABELS,
+  STAFF_MANAGEMENT_ROLES,
   TELEHEALTH_ROLES,
   ROLE_RESPONSIBILITIES,
   type UserRole,
@@ -75,6 +76,7 @@ export async function RoleWorkspaceShell({
   const canOpenCommunity = (COMMUNITY_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenAnalytics = (ANALYTICS_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenTelehealth = (TELEHEALTH_ROLES as readonly UserRole[]).includes(profile.role);
+  const canManageStaff = (STAFF_MANAGEMENT_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
 
   return (
@@ -123,6 +125,11 @@ export async function RoleWorkspaceShell({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+              {canManageStaff && (
+                <ButtonLink href={routes.staffAccounts} variant="primary" size="md">
+                  <UserCog /> Manage Staff Accounts <ArrowRight />
+                </ButtonLink>
+              )}
               {canOpenPatientRegistry && (
                 <ButtonLink href={routes.patients} variant="primary" size="md">
                   <Users /> Patient Registry <ArrowRight />
@@ -269,6 +276,13 @@ export async function RoleWorkspaceShell({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
+              {
+                show: canManageStaff,
+                href: routes.staffAccounts,
+                title: "Manage Staff Accounts",
+                desc: "Create and manage doctors, nurses, CHWs, pharmacists, lab, and records staff.",
+                icon: UserCog,
+              },
               {
                 show: canOpenPatientRegistry,
                 href: routes.patients,

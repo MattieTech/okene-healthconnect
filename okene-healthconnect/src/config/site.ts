@@ -69,6 +69,7 @@ export const routes = {
   offlineSync: "/offline-sync",
   analytics: "/analytics",
   telehealth: "/telehealth",
+  staffAccounts: "/staff-accounts",
   waitingRoom: "/waiting-room",
 } as const;
 

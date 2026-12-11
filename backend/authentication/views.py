@@ -380,3 +380,32 @@ class StaffDirectoryAndProvisionView(generics.ListCreateAPIView):
             details={"new_role": target_role, "email": new_staff.email},
         )
         return Response(UserProfileSerializer(new_staff).data, status=status.HTTP_201_CREATED)
+
+
+class StaffAccountToggleActiveView(APIView):
+    """POST /api/v1/auth/staff-accounts/<uuid:pk>/toggle-active/"""
+
+    permission_classes = [HasRolePermission]
+    allowed_roles = [UserRole.SYSTEM_ADMIN, UserRole.PHC_ADMIN]
+
+    def post(self, request, pk):
+        actor: User = request.user
+        target = get_object_or_404(User.objects.exclude(role=UserRole.PATIENT), pk=pk)
+        if target.id == actor.id:
+            return Response({"detail": "You cannot deactivate your own active account."}, status=status.HTTP_400_BAD_REQUEST)
+        if actor.role == UserRole.PHC_ADMIN:
+            if target.facility_id != actor.facility_id or target.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR):
+                raise PermissionDenied("PHC Administrators can only manage staff assigned to their own facility.")
+
+        target.is_active = not target.is_active
+        target.save(update_fields=["is_active"])
+        record_audit_event(
+            request=request,
+            actor=actor,
+            facility=target.facility,
+            action="STAFF_ACCOUNT_STATUS_CHANGED",
+            entity_type="User",
+            entity_id=str(target.id),
+            details={"is_active": target.is_active, "email": target.email},
+        )
+        return Response(UserProfileSerializer(target).data)

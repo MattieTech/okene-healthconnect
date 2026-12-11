@@ -124,6 +124,8 @@ export const config = {
     "/analytics",
     "/telehealth/:path*",
     "/telehealth",
+    "/staff-accounts/:path*",
+    "/staff-accounts",
     "/disease-management/:path*",
     "/disease-management",
     "/patient/:path*",

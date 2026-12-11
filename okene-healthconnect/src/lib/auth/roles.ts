@@ -179,6 +179,11 @@ export const TELEHEALTH_ROLES: readonly UserRole[] = [
   "system_admin",
 ] as const;
 
+export const STAFF_MANAGEMENT_ROLES: readonly UserRole[] = [
+  "system_admin",
+  "phc_admin",
+] as const;
+
 /**
  * Authoritative mapping of protected URL prefixes to server-verified HOD roles.
  */
@@ -196,6 +201,7 @@ export const PROTECTED_ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/offline-sync", allowedRoles: STAFF_ROLES, loginPath: routes.staffLogin },
   { prefix: "/analytics", allowedRoles: ANALYTICS_ROLES, loginPath: routes.staffLogin },
   { prefix: "/telehealth", allowedRoles: TELEHEALTH_ROLES, loginPath: routes.login },
+  { prefix: "/staff-accounts", allowedRoles: STAFF_MANAGEMENT_ROLES, loginPath: routes.staffLogin },
   { prefix: "/disease-management", allowedRoles: DISEASE_REGISTER_ROLES, loginPath: routes.staffLogin },
   { prefix: "/patient", allowedRoles: ["patient"], loginPath: routes.login },
   { prefix: "/doctor", allowedRoles: ["clinician"], loginPath: routes.staffLogin },

@@ -20,6 +20,7 @@ import {
   Send,
   Stethoscope,
   Syringe,
+  UserCog,
   Users,
   Video,
   Wifi,
@@ -42,6 +43,7 @@ import {
   PHARMACY_ROLES,
   REFERRAL_ROLES,
   ROLE_LABELS,
+  STAFF_MANAGEMENT_ROLES,
   TELEHEALTH_ROLES,
   type UserRole,
 } from "@/lib/auth/roles";
@@ -63,6 +65,7 @@ type NavKey =
   | "offline_sync"
   | "analytics"
   | "telehealth"
+  | "staff_accounts"
   | "disease_management"
   | "patient_records"
   | "patient_appointments";
@@ -107,6 +110,7 @@ export function WorkspaceHeader({
   const canAccessCommunity = (COMMUNITY_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessAnalytics = (ANALYTICS_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessTelehealth = (TELEHEALTH_ROLES as readonly UserRole[]).includes(profile.role);
+  const canManageStaff = (STAFF_MANAGEMENT_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
   const dashboardHref = getDashboardForRole(profile.role);
 
@@ -159,6 +163,7 @@ export function WorkspaceHeader({
             href: dashboardHref,
             items: [
               { key: "dashboard", label: "Dashboard", href: dashboardHref, icon: LayoutDashboard, visible: true },
+              { key: "staff_accounts", label: "Staff Accounts", href: routes.staffAccounts, icon: UserCog, visible: canManageStaff },
               { key: "patients", label: "Patient Registry", href: routes.patients, icon: Users, visible: canAccessPatientRegistry },
               {
                 key: "appointments",
