@@ -281,7 +281,7 @@ export async function RoleWorkspaceShell({
                     records.
                   </p>
                 </div>
-                <Icon3D name="care-clipboard" size="sm" interactive={false} />
+                <Icon3D name="qr-health-card" size="sm" interactive={false} />
               </div>
               <ButtonLink href={routes.patientRecords} variant="accent" size="md" className="mt-5 w-full">
                 View &amp; Print QR Card <ArrowRight />

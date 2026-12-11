@@ -295,7 +295,7 @@ export function PatientAppointmentsView({
 
           {appointments.length === 0 ? (
             <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-line bg-warm px-6 py-10 text-center">
-              <Icon3D name="care-clipboard" size="lg" ambient />
+              <Icon3D name="appointment-telehealth" size="lg" ambient />
               <p className="mt-4 text-sm font-semibold text-ink">No appointments booked yet</p>
               <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted">
                 Use the booking form above to schedule your next antenatal, child health, or general PHC visit.

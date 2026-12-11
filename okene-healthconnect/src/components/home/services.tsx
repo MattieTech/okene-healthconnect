@@ -17,14 +17,14 @@ type Service = {
 
 const services: Service[] = [
   {
-    icon3d: "appointment-telehealth",
+    icon3d: "maternal-care",
     title: "Maternal and Antenatal Care",
     description: "Book antenatal visits, keep track of pregnancy follow-ups and stay supported through postnatal care.",
     href: routes.maternal,
     linkLabel: "Explore maternal care",
   },
   {
-    icon3d: "care-clipboard",
+    icon3d: "child-immunization",
     title: "Child Health and Immunization",
     description: "Keep your child's health records in one place and receive reminders for upcoming immunizations.",
     href: routes.maternal,
@@ -38,7 +38,7 @@ const services: Service[] = [
     linkLabel: "See how booking works",
   },
   {
-    icon3d: "lab-microscope",
+    icon3d: "health-education",
     title: "Health Education and Guidance",
     description: "Read trusted guidance on nutrition, hygiene, pregnancy and child wellbeing from healthcare teams.",
     href: routes.communication,

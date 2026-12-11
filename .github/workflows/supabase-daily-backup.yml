@@ -1,0 +1,30 @@
+name: Supabase Daily PostgreSQL Backup
+
+on:
+  schedule:
+    # Runs daily at 02:00 WAT (01:00 UTC)
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Dump Supabase PostgreSQL database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p backups
+          pg_dump "$SUPABASE_DB_URL" --no-owner --no-acl -F c -f "backups/okene-phc-$(date +%F).dump"
+
+      - name: Upload encrypted/compressed backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: okene-phc-pg-backup-${{ github.run_number }}
+          path: backups/*.dump
+          retention-days: 30

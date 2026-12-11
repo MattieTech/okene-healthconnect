@@ -6,17 +6,45 @@ import { EASE_CALM, SPRING_GENTLE } from "@/components/motion/motion-config";
 import { cn } from "@/lib/utils";
 
 export type Icon3DName =
+  | "maternal-care"
+  | "child-immunization"
   | "first-aid-stethoscope"
+  | "health-education"
+  | "qr-health-card"
   | "lab-microscope"
   | "care-clipboard"
   | "appointment-telehealth";
 
 const ICON_3D_MAP: Record<Icon3DName, { src: string; alt: string; width: number; height: number }> = {
+  "maternal-care": {
+    src: "/images/icons-3d/maternal-care.png",
+    alt: "3D mother and baby heart maternal care illustration",
+    width: 220,
+    height: 220,
+  },
+  "child-immunization": {
+    src: "/images/icons-3d/child-immunization.png",
+    alt: "3D pediatric immunization syringe and protective shield illustration",
+    width: 220,
+    height: 220,
+  },
   "first-aid-stethoscope": {
     src: "/images/icons-3d/first-aid-stethoscope.png",
     alt: "3D medical kit, medicine bottles, and stethoscope illustration",
     width: 220,
     height: 223,
+  },
+  "health-education": {
+    src: "/images/icons-3d/health-education.png",
+    alt: "3D open medical guidebook and guidance badge illustration",
+    width: 220,
+    height: 220,
+  },
+  "qr-health-card": {
+    src: "/images/icons-3d/qr-health-card.png",
+    alt: "3D digital patient health ID and QR card illustration",
+    width: 220,
+    height: 220,
   },
   "lab-microscope": {
     src: "/images/icons-3d/lab-microscope.png",
