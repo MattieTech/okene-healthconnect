@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from audit.services import record_audit_event
 from facilities.models import Facility
+from notifications.delivery import send_email_message, send_sms_message
 from notifications.models import HealthEducationArticle, Notification, PatientFeedback
 from notifications.serializers import (
     HealthEducationArticleSerializer,
@@ -104,16 +105,25 @@ class NotificationSendView(APIView):
         d = ser.validated_data
 
         patient = get_object_or_404(Patient, id=d["patient_id"], primary_facility_id=request.user.facility_id)
+        subject = d["subject"] or "Okene HealthConnect Reminder"
+
+        if d["channel"] == "sms":
+            dispatch_meta = send_sms_message(patient.phone, d["message"])
+        elif d["channel"] == "email":
+            dispatch_meta = send_email_message(patient.email, subject, d["message"])
+        else:
+            dispatch_meta = {"delivered": True, "status": "sent", "provider": "in_app"}
+
         notif = Notification.objects.create(
             patient=patient,
             recipient_user=patient.portal_user,
             channel=d["channel"],
             language=d["language"],
             notification_type=d["notification_type"],
-            subject=d["subject"] or "Okene HealthConnect Reminder",
+            subject=subject,
             message=d["message"],
-            delivery_status="sent",
-            sent_at=timezone.now(),
+            delivery_status=dispatch_meta["status"],
+            sent_at=timezone.now() if dispatch_meta["status"] == "sent" else None,
         )
 
         record_audit_event(
@@ -122,9 +132,16 @@ class NotificationSendView(APIView):
             entity_type="Notification",
             entity_id=str(notif.id),
             request=request,
-            details={"channel": notif.channel, "language": notif.language, "patient_number": patient.patient_number},
+            details={
+                "channel": notif.channel,
+                "language": notif.language,
+                "provider": dispatch_meta.get("provider", ""),
+                "patient_number": patient.patient_number,
+            },
         )
-        return Response(NotificationReadSerializer(notif).data, status=status.HTTP_201_CREATED)
+        data = NotificationReadSerializer(notif).data
+        data["provider"] = dispatch_meta.get("provider", "")
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class NotificationMarkReadView(APIView):

@@ -74,6 +74,7 @@ class NotificationsEducationFeedbackTests(TestCase):
             format="json",
         )
         self.assertEqual(send_res.status_code, 201)
+        self.assertEqual(send_res.json()["provider"], "sandbox_log")
 
         # Anonymous feedback submission (public)
         anon = APIClient()

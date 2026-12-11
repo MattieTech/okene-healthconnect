@@ -1,0 +1,116 @@
+"""
+GSM SMS (Termii / Africa's Talking) and SMTP Email delivery adapter for Okene HealthConnect.
+Uses Python standard library (`urllib`) and Django `send_mail` with safe fallback when credentials
+are not yet configured.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
+from django.conf import settings
+from django.core.mail import send_mail
+
+logger = logging.getLogger(__name__)
+
+
+def _normalize_msisdn_for_gateway(phone: str) -> str:
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if digits.startswith("0") and len(digits) == 11:
+        return "234" + digits[1:]
+    if digits.startswith("234") and len(digits) == 13:
+        return digits
+    return digits
+
+
+def send_sms_message(phone: str, message: str) -> dict:
+    provider = os.getenv("SMS_PROVIDER", "").strip().lower()
+    to_number = _normalize_msisdn_for_gateway(phone)
+    if not to_number:
+        return {"delivered": False, "status": "failed", "provider": provider or "none", "detail": "Missing phone number."}
+
+    if provider == "termii":
+        api_key = os.getenv("TERMII_API_KEY", "").strip()
+        sender_id = os.getenv("TERMII_SENDER_ID", "OkenePHC").strip()
+        channel = os.getenv("TERMII_CHANNEL", "generic").strip()
+        if not api_key:
+            return {"delivered": False, "status": "queued", "provider": "termii_unconfigured", "detail": "TERMII_API_KEY not set."}
+
+        payload = json.dumps(
+            {
+                "to": to_number,
+                "from": sender_id,
+                "sms": message,
+                "type": "plain",
+                "channel": channel,
+                "api_key": api_key,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.ng.termii.com/api/sms/send",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return {"delivered": 200 <= resp.status < 300, "status": "sent", "provider": "termii", "detail": "Dispatched via Termii."}
+        except urllib.error.URLError as exc:
+            logger.warning("Termii SMS dispatch failed: %s", exc)
+            return {"delivered": False, "status": "failed", "provider": "termii", "detail": str(exc)}
+
+    if provider == "africastalking":
+        username = os.getenv("AT_USERNAME", "").strip()
+        api_key = os.getenv("AT_API_KEY", "").strip()
+        sender_id = os.getenv("AT_SENDER_ID", "").strip()
+        if not username or not api_key:
+            return {"delivered": False, "status": "queued", "provider": "at_unconfigured", "detail": "AT_USERNAME/AT_API_KEY not set."}
+
+        form_data: dict[str, str] = {
+            "username": username,
+            "to": f"+{to_number}",
+            "message": message,
+        }
+        if sender_id:
+            form_data["from"] = sender_id
+        encoded = urllib.parse.urlencode(form_data).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.africastalking.com/version1/messaging",
+            data=encoded,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/x-www-form-urlencoded",
+                "apiKey": api_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return {"delivered": 200 <= resp.status < 300, "status": "sent", "provider": "africastalking", "detail": "Dispatched via Africa's Talking."}
+        except urllib.error.URLError as exc:
+            logger.warning("Africa's Talking SMS dispatch failed: %s", exc)
+            return {"delivered": False, "status": "failed", "provider": "africastalking", "detail": str(exc)}
+
+    logger.info("SMS sandbox log to +%s: %s", to_number, message[:80])
+    return {"delivered": True, "status": "sent", "provider": "sandbox_log", "detail": "Logged in sandbox mode (configure SMS_PROVIDER=termii or africastalking for live GSM)."}
+
+
+def send_email_message(email: str, subject: str, message: str) -> dict:
+    if not email or not email.strip():
+        return {"delivered": False, "status": "failed", "provider": "smtp", "detail": "Patient has no email address."}
+    try:
+        send_mail(
+            subject=subject or "Okene HealthConnect Reminder",
+            message=message,
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@okenehealth.ng"),
+            recipient_list=[email.strip()],
+            fail_silently=False,
+        )
+        return {"delivered": True, "status": "sent", "provider": "smtp", "detail": "Dispatched via email."}
+    except Exception as exc:
+        logger.warning("SMTP dispatch failed: %s", exc)
+        return {"delivered": False, "status": "failed", "provider": "smtp", "detail": str(exc)}
