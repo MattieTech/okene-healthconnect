@@ -1,13 +1,19 @@
 import {
   Activity,
   ArrowRight,
+  Baby,
   Building2,
   CalendarClock,
   CheckCircle2,
   FlaskConical,
   KeyRound,
+  Microscope,
+  Pill,
   QrCode,
+  Send,
   ShieldCheck,
+  Stethoscope,
+  Syringe,
   UserCog,
   Users,
 } from "lucide-react";
@@ -16,7 +22,13 @@ import { ButtonLink } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import {
   APPOINTMENT_STAFF_ROLES,
+  CHILD_HEALTH_ROLES,
+  CLINICAL_CARE_ROLES,
+  DISEASE_REGISTER_ROLES,
+  LAB_ROLES,
   PATIENT_REGISTRY_ROLES,
+  PHARMACY_ROLES,
+  REFERRAL_ROLES,
   ROLE_LABELS,
   ROLE_RESPONSIBILITIES,
   type UserRole,
@@ -45,6 +57,12 @@ export async function RoleWorkspaceShell({
   const isSyntheticDemo = Boolean(overview?.has_synthetic_demo_data || overview?.is_synthetic_demo);
   const canOpenPatientRegistry = (PATIENT_REGISTRY_ROLES as readonly UserRole[]).includes(profile.role);
   const canManageQueue = (APPOINTMENT_STAFF_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenConsultations = (CLINICAL_CARE_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenChildHealth = (CHILD_HEALTH_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenPharmacy = (PHARMACY_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenLab = (LAB_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenReferrals = (REFERRAL_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
 
   return (
     <div className="flex min-h-dvh flex-col bg-warm">
@@ -99,6 +117,41 @@ export async function RoleWorkspaceShell({
               {canManageQueue && (
                 <ButtonLink href={routes.appointments} variant="accent" size="md">
                   <CalendarClock /> Smart Queue &amp; Bookings <ArrowRight />
+                </ButtonLink>
+              )}
+              {canOpenConsultations && (
+                <>
+                  <ButtonLink href={routes.consultations} variant="secondary" size="md">
+                    <Stethoscope /> Consultations &amp; Vitals
+                  </ButtonLink>
+                  <ButtonLink href={routes.maternalCare} variant="secondary" size="md">
+                    <Baby /> Maternal &amp; ANC Care
+                  </ButtonLink>
+                </>
+              )}
+              {canOpenChildHealth && (
+                <ButtonLink href={routes.childHealth} variant="secondary" size="md">
+                  <Syringe /> Child Health &amp; Immunisation
+                </ButtonLink>
+              )}
+              {canOpenPharmacy && (
+                <ButtonLink href={routes.pharmacy} variant="secondary" size="md">
+                  <Pill /> Pharmacy &amp; Stock
+                </ButtonLink>
+              )}
+              {canOpenLab && (
+                <ButtonLink href={routes.laboratory} variant="secondary" size="md">
+                  <Microscope /> Laboratory
+                </ButtonLink>
+              )}
+              {canOpenReferrals && (
+                <ButtonLink href={routes.referrals} variant="secondary" size="md">
+                  <Send /> Referrals
+                </ButtonLink>
+              )}
+              {canOpenDiseases && (
+                <ButtonLink href={routes.diseaseManagement} variant="secondary" size="md">
+                  <Activity /> Disease Registers
                 </ButtonLink>
               )}
               {profile.role === "patient" && (

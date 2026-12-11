@@ -104,12 +104,64 @@ export const APPOINTMENT_STAFF_ROLES: readonly UserRole[] = [
   "phc_admin",
 ] as const;
 
+export const CLINICAL_CARE_ROLES: readonly UserRole[] = [
+  "clinician",
+  "nurse_midwife",
+] as const;
+
+export const DISEASE_REGISTER_ROLES: readonly UserRole[] = [
+  "clinician",
+  "nurse_midwife",
+  "lga_supervisor",
+  "system_admin",
+] as const;
+
+export const CHILD_HEALTH_ROLES: readonly UserRole[] = [
+  "clinician",
+  "nurse_midwife",
+  "chw",
+  "lga_supervisor",
+  "system_admin",
+] as const;
+
+export const PHARMACY_ROLES: readonly UserRole[] = [
+  "pharmacist",
+  "phc_admin",
+  "lga_supervisor",
+  "system_admin",
+] as const;
+
+export const LAB_ROLES: readonly UserRole[] = [
+  "lab_personnel",
+  "clinician",
+  "nurse_midwife",
+  "phc_admin",
+  "lga_supervisor",
+  "system_admin",
+] as const;
+
+export const REFERRAL_ROLES: readonly UserRole[] = [
+  "clinician",
+  "nurse_midwife",
+  "records_officer",
+  "phc_admin",
+  "lga_supervisor",
+  "system_admin",
+] as const;
+
 /**
  * Authoritative mapping of protected URL prefixes to server-verified HOD roles.
  */
 export const PROTECTED_ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/patients", allowedRoles: PATIENT_REGISTRY_ROLES, loginPath: routes.staffLogin },
   { prefix: "/appointments", allowedRoles: APPOINTMENT_STAFF_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/consultations", allowedRoles: CLINICAL_CARE_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/maternal", allowedRoles: DISEASE_REGISTER_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/child-health", allowedRoles: CHILD_HEALTH_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/pharmacy", allowedRoles: PHARMACY_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/laboratory", allowedRoles: LAB_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/referrals", allowedRoles: REFERRAL_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/disease-management", allowedRoles: DISEASE_REGISTER_ROLES, loginPath: routes.staffLogin },
   { prefix: "/patient", allowedRoles: ["patient"], loginPath: routes.login },
   { prefix: "/doctor", allowedRoles: ["clinician"], loginPath: routes.staffLogin },
   { prefix: "/nurse", allowedRoles: ["nurse_midwife"], loginPath: routes.staffLogin },

@@ -21,6 +21,12 @@ urlpatterns = [
     path("api/v1/facilities/", include("facilities.urls")),
     path("api/v1/patients/", include("patients.urls")),
     path("api/v1/appointments/", include("appointments.urls")),
+    path("api/v1/consultations/", include("consultations.urls")),
+    path("api/v1/maternal/", include("maternal_health.urls")),
+    path("api/v1/immunisation/", include("immunisation.urls")),
+    path("api/v1/pharmacy/", include("pharmacy.urls")),
+    path("api/v1/laboratory/", include("laboratory.urls")),
+    path("api/v1/referrals/", include("referrals.urls")),
     path("api/v1/audit/", include("audit.urls")),
     path("api/v1/analytics/", include("analytics.urls")),
     # Documented OpenAPI 3.0 Schema & Swagger UI (HOD Section 3.1, page 7)

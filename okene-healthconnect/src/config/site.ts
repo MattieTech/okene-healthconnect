@@ -57,6 +57,13 @@ export const routes = {
   // Shared clinical & operational module routes
   patients: "/patients",
   appointments: "/appointments",
+  consultations: "/consultations",
+  diseaseManagement: "/disease-management",
+  maternalCare: "/maternal",
+  childHealth: "/child-health",
+  pharmacy: "/pharmacy",
+  laboratory: "/laboratory",
+  referrals: "/referrals",
   waitingRoom: "/waiting-room",
 } as const;
 
