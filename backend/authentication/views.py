@@ -1,5 +1,9 @@
+import secrets
+from datetime import timedelta
+
 from django.contrib.auth import authenticate
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -8,8 +12,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from audit.services import record_audit_event
 from facilities.models import Facility
+from notifications.delivery import send_email_message, send_sms_message
 from patients.models import PatientContact
-from .models import User, UserRole
+from .models import PasswordResetOtp, User, UserRole, normalize_nigerian_phone
 from .permissions import HasRolePermission
 from .serializers import (
     LoginRequestSerializer,
@@ -271,26 +276,145 @@ class LogoutView(APIView):
         return Response({"status": "signed_out"})
 
 
+def _find_active_user_by_identifier(identifier: str) -> tuple[User | None, str]:
+    raw = identifier.strip()
+    if not raw:
+        return None, "email"
+    if "@" in raw:
+        user = User.objects.filter(email__iexact=raw, is_active=True).first()
+        return user, "email"
+    phone = normalize_nigerian_phone(raw)
+    if phone:
+        user = User.objects.filter(phone_number=phone, is_active=True).first()
+        return user, "sms"
+    return None, "sms"
+
+
 class PasswordRecoveryRequestView(APIView):
-    """POST /api/v1/auth/password-recovery/ — Non-enumerating recovery dispatch."""
+    """POST /api/v1/auth/password-recovery/ — Non-enumerating OTP recovery dispatch."""
 
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
         identifier = str(request.data.get("identifier", "")).strip()
+        user, channel = _find_active_user_by_identifier(identifier)
+
+        if user is not None:
+            otp_code = f"{secrets.randbelow(1000000):06d}"
+            PasswordResetOtp.objects.filter(user=user, is_used=False).update(is_used=True)
+            PasswordResetOtp.objects.create(
+                user=user,
+                otp_code=otp_code,
+                channel=channel,
+                expires_at=timezone.now() + timedelta(minutes=10),
+            )
+            message_body = (
+                f"Your Okene HealthConnect password reset code is {otp_code}. "
+                f"It expires in 10 minutes. If you did not request this, ignore this message."
+            )
+            if channel == "email" and user.email:
+                send_email_message(
+                    user.email,
+                    "Okene HealthConnect — Password Reset OTP",
+                    message_body,
+                )
+            elif user.phone_number:
+                send_sms_message(user.phone_number, message_body)
+            elif user.email:
+                send_email_message(
+                    user.email,
+                    "Okene HealthConnect — Password Reset OTP",
+                    message_body,
+                )
+
         record_audit_event(
             request=request,
+            user=user,
             action="AUTH_PASSWORD_RECOVERY_REQUESTED",
             entity_type="User",
-            details={"channel": "email" if "@" in identifier else "phone"},
+            entity_id=str(user.id) if user else "",
+            details={"channel": channel, "matched": user is not None},
         )
         return Response(
             {
                 "status": "dispatched",
                 "message": (
-                    "If an account matches those details, recovery instructions have been dispatched "
+                    "If an account matches those details, a 6-digit verification code has been dispatched "
                     "through the configured communication channel."
                 ),
+            }
+        )
+
+
+class PasswordRecoveryVerifyOtpView(APIView):
+    """POST /api/v1/auth/password-recovery/verify/ — Verify 6-digit OTP and reset password."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        identifier = str(request.data.get("identifier", "")).strip()
+        otp_code = str(request.data.get("otp_code", "")).strip()
+        new_password = str(request.data.get("new_password", ""))
+
+        if not identifier or not otp_code or not new_password:
+            return Response(
+                {"detail": "Identifier, verification code, and new password are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(new_password) < 8:
+            return Response(
+                {"detail": "New password must be at least 8 characters long."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user, _ = _find_active_user_by_identifier(identifier)
+        if user is None:
+            return Response(
+                {"detail": "Invalid or expired verification code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        otp_record = (
+            PasswordResetOtp.objects.filter(
+                user=user,
+                is_used=False,
+                expires_at__gt=timezone.now(),
+                attempts__lt=5,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if otp_record is None:
+            return Response(
+                {"detail": "Invalid or expired verification code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not secrets.compare_digest(otp_record.otp_code, otp_code):
+            otp_record.attempts += 1
+            otp_record.save(update_fields=["attempts"])
+            return Response(
+                {"detail": "Invalid or expired verification code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        otp_record.is_used = True
+        otp_record.save(update_fields=["is_used"])
+
+        record_audit_event(
+            request=request,
+            user=user,
+            action="AUTH_PASSWORD_RECOVERY_COMPLETED",
+            entity_type="User",
+            entity_id=str(user.id),
+            details={"channel": otp_record.channel},
+        )
+        return Response(
+            {
+                "status": "password_reset",
+                "message": "Your password has been reset successfully. You can now sign in.",
             }
         )
 

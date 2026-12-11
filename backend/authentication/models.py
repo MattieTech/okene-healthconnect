@@ -286,3 +286,20 @@ class OfflineSyncRecord(models.Model):
     class Meta:
         db_table = "offline_sync_records"
         ordering = ["-server_updated_at"]
+
+
+class PasswordResetOtp(models.Model):
+    """6-digit one-time passcode for password recovery via Brevo/Zoho Email or SMS."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reset_otps")
+    otp_code = models.CharField(max_length=6)
+    channel = models.CharField(max_length=16, default="email")
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "password_reset_otps"
+        ordering = ["-created_at"]

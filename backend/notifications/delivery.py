@@ -95,22 +95,84 @@ def send_sms_message(phone: str, message: str) -> dict:
             logger.warning("Africa's Talking SMS dispatch failed: %s", exc)
             return {"delivered": False, "status": "failed", "provider": "africastalking", "detail": str(exc)}
 
+    if provider == "brevo":
+        api_key = os.getenv("BREVO_API_KEY", "").strip()
+        sender = os.getenv("BREVO_SMS_SENDER", "OkenePHC").strip()
+        if not api_key:
+            return {"delivered": False, "status": "queued", "provider": "brevo_unconfigured", "detail": "BREVO_API_KEY not set."}
+        payload = json.dumps(
+            {
+                "sender": sender[:11],
+                "recipient": f"+{to_number}",
+                "content": message,
+                "type": "transactional",
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/transactionalSMS/sms",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "api-key": api_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return {"delivered": 200 <= resp.status < 300, "status": "sent", "provider": "brevo_sms", "detail": "Dispatched via Brevo SMS."}
+        except urllib.error.URLError as exc:
+            logger.warning("Brevo SMS dispatch failed: %s", exc)
+            return {"delivered": False, "status": "failed", "provider": "brevo_sms", "detail": str(exc)}
+
     logger.info("SMS sandbox log to +%s: %s", to_number, message[:80])
-    return {"delivered": True, "status": "sent", "provider": "sandbox_log", "detail": "Logged in sandbox mode (configure SMS_PROVIDER=termii or africastalking for live GSM)."}
+    return {"delivered": True, "status": "sent", "provider": "sandbox_log", "detail": "Logged in sandbox mode (configure SMS_PROVIDER=termii, africastalking, or brevo for live GSM)."}
 
 
 def send_email_message(email: str, subject: str, message: str) -> dict:
     if not email or not email.strip():
-        return {"delivered": False, "status": "failed", "provider": "smtp", "detail": "Patient has no email address."}
+        return {"delivered": False, "status": "failed", "provider": "smtp", "detail": "Recipient has no email address."}
+
+    brevo_key = os.getenv("BREVO_API_KEY", "").strip()
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "Okene HealthConnect <no-reply@okenehealth.ng>")
+    sender_email = from_email.split("<")[-1].rstrip(">").strip() if "<" in from_email else from_email
+    sender_name = from_email.split("<")[0].strip() if "<" in from_email else "Okene HealthConnect"
+
+    if brevo_key and not os.getenv("EMAIL_HOST", "").strip():
+        payload = json.dumps(
+            {
+                "sender": {"name": sender_name or "Okene HealthConnect", "email": sender_email},
+                "to": [{"email": email.strip()}],
+                "subject": subject or "Okene HealthConnect Reminder",
+                "textContent": message,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "api-key": brevo_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return {"delivered": 200 <= resp.status < 300, "status": "sent", "provider": "brevo_api", "detail": "Dispatched via Brevo Email API."}
+        except urllib.error.URLError as exc:
+            logger.warning("Brevo Email API failed: %s", exc)
+            return {"delivered": False, "status": "failed", "provider": "brevo_api", "detail": str(exc)}
+
     try:
         send_mail(
             subject=subject or "Okene HealthConnect Reminder",
             message=message,
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@okenehealth.ng"),
+            from_email=from_email,
             recipient_list=[email.strip()],
             fail_silently=False,
         )
-        return {"delivered": True, "status": "sent", "provider": "smtp", "detail": "Dispatched via email."}
+        return {"delivered": True, "status": "sent", "provider": "smtp", "detail": "Dispatched via SMTP."}
     except Exception as exc:
         logger.warning("SMTP dispatch failed: %s", exc)
         return {"delivered": False, "status": "failed", "provider": "smtp", "detail": str(exc)}
