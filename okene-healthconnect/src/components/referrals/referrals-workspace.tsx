@@ -5,7 +5,6 @@ import { ArrowRight, CheckCircle2, FileCheck2, Printer, Send, ShieldCheck, X } f
 import type { FacilitySummary } from "@/lib/appointments/types";
 import {
   createReferralAction,
-  INITIAL_LAB_REF_STATE,
   recordCounterReferralAction,
   updateReferralStatusAction,
 } from "@/lib/lab_referrals/actions";
@@ -29,7 +28,7 @@ function CounterReferralPanel({
   canManageReferral: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(recordCounterReferralAction, INITIAL_LAB_REF_STATE);
+  const [state, action, pending] = useActionState(recordCounterReferralAction, { status: "idle" });
 
   if (item.counter_referral) {
     return (
@@ -164,10 +163,7 @@ export function ReferralsWorkspace({
 }: ReferralsWorkspaceProps) {
   const [filter, setFilter] = useState<"all" | "active" | "attended" | "counter_referred" | "did_not_attend">("all");
   const [printItem, setPrintItem] = useState<ReferralItem | null>(null);
-  const [createState, createAction, createPending] = useActionState(
-    createReferralAction,
-    INITIAL_LAB_REF_STATE,
-  );
+  const [createState, createAction, createPending] = useActionState(createReferralAction, { status: "idle" });
 
   if (!data) {
     return (

@@ -23,7 +23,6 @@ import {
   addPatientAllergyAction,
   addPatientContactAction,
   addPatientMedicalHistoryAction,
-  INITIAL_PATIENT_MUTATION_STATE,
   updatePatientDemographicsAction,
   type PatientMutationState,
 } from "@/lib/patients/actions";
@@ -48,22 +47,10 @@ export function EhrRecordView({
   const boundAddAllergy = addPatientAllergyAction.bind(null, record.id);
   const boundAddHistory = addPatientMedicalHistoryAction.bind(null, record.id);
 
-  const [bioState, bioAction, bioPending] = useActionState<PatientMutationState, FormData>(
-    boundUpdateBio,
-    INITIAL_PATIENT_MUTATION_STATE,
-  );
-  const [contactState, contactAction, contactPending] = useActionState<PatientMutationState, FormData>(
-    boundAddContact,
-    INITIAL_PATIENT_MUTATION_STATE,
-  );
-  const [allergyState, allergyAction, allergyPending] = useActionState<PatientMutationState, FormData>(
-    boundAddAllergy,
-    INITIAL_PATIENT_MUTATION_STATE,
-  );
-  const [historyState, historyAction, historyPending] = useActionState<PatientMutationState, FormData>(
-    boundAddHistory,
-    INITIAL_PATIENT_MUTATION_STATE,
-  );
+  const [bioState, bioAction, bioPending] = useActionState<PatientMutationState, FormData>(boundUpdateBio, { status: "idle" });
+  const [contactState, contactAction, contactPending] = useActionState<PatientMutationState, FormData>(boundAddContact, { status: "idle" });
+  const [allergyState, allergyAction, allergyPending] = useActionState<PatientMutationState, FormData>(boundAddAllergy, { status: "idle" });
+  const [historyState, historyAction, historyPending] = useActionState<PatientMutationState, FormData>(boundAddHistory, { status: "idle" });
 
   const clinical = record.clinical_summary;
 

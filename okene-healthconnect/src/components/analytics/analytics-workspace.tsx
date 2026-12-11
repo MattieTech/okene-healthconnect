@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   evaluateRulesAction,
-  INITIAL_ANALYTICS_STATE,
   reviewAlertAction,
   updateRuleConfigAction,
 } from "@/lib/analytics/actions";
@@ -44,7 +43,7 @@ function AlertReviewCard({
   canEvaluateOrReview: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(reviewAlertAction, INITIAL_ANALYTICS_STATE);
+  const [state, action, pending] = useActionState(reviewAlertAction, { status: "idle" });
 
   return (
     <article className="rounded-2xl border border-line bg-warm/60 p-4 text-xs">
@@ -123,7 +122,7 @@ function AlertReviewCard({
 }
 
 function RuleConfigRow({ rule }: { rule: RecommendationRuleItem }) {
-  const [state, action, pending] = useActionState(updateRuleConfigAction, INITIAL_ANALYTICS_STATE);
+  const [state, action, pending] = useActionState(updateRuleConfigAction, { status: "idle" });
   return (
     <form action={action} className="rounded-2xl border border-line bg-warm/50 p-4 text-xs">
       <input type="hidden" name="rule_code" value={rule.code} />
@@ -180,7 +179,7 @@ export function AnalyticsWorkspace({
   canEvaluateOrReview,
 }: AnalyticsWorkspaceProps) {
   const [tab, setTab] = useState<"ai" | "stock" | "nhmis">("nhmis");
-  const [evalState, evalAction, evalPending] = useActionState(evaluateRulesAction, INITIAL_ANALYTICS_STATE);
+  const [evalState, evalAction, evalPending] = useActionState(evaluateRulesAction, { status: "idle" });
 
   function downloadCsvClient() {
     if (!report) return;

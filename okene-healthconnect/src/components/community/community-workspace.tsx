@@ -6,7 +6,6 @@ import {
   completeOutreachAction,
   createHouseholdAction,
   createOutreachAction,
-  INITIAL_COMMUNITY_STATE,
   logHouseholdVisitAction,
 } from "@/lib/community_notifications/actions";
 import type {
@@ -26,7 +25,7 @@ type CommunityWorkspaceProps = {
 
 function OutreachCompletePanel({ item }: { item: CommunityOutreachItem }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(completeOutreachAction, INITIAL_COMMUNITY_STATE);
+  const [state, action, pending] = useActionState(completeOutreachAction, { status: "idle" });
 
   if (item.status === "completed") {
     return (
@@ -131,9 +130,9 @@ export function CommunityWorkspace({
   canRegisterHousehold,
   canLogOutreachOrVisit,
 }: CommunityWorkspaceProps) {
-  const [hhState, hhAction, hhPending] = useActionState(createHouseholdAction, INITIAL_COMMUNITY_STATE);
-  const [visitState, visitAction, visitPending] = useActionState(logHouseholdVisitAction, INITIAL_COMMUNITY_STATE);
-  const [outState, outAction, outPending] = useActionState(createOutreachAction, INITIAL_COMMUNITY_STATE);
+  const [hhState, hhAction, hhPending] = useActionState(createHouseholdAction, { status: "idle" });
+  const [visitState, visitAction, visitPending] = useActionState(logHouseholdVisitAction, { status: "idle" });
+  const [outState, outAction, outPending] = useActionState(createOutreachAction, { status: "idle" });
 
   if (!households || !outreaches) {
     return (

@@ -4,7 +4,6 @@ import { useActionState, useState } from "react";
 import { AlertTriangle, CheckCircle2, FlaskConical, Microscope, ShieldCheck } from "lucide-react";
 import {
   createLabRequestAction,
-  INITIAL_LAB_REF_STATE,
   recordLabResultAction,
   updateLabStatusAction,
 } from "@/lib/lab_referrals/actions";
@@ -21,7 +20,7 @@ type LabWorkspaceProps = {
 
 function LabResultPanel({ item }: { item: LabRequestItem }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(recordLabResultAction, INITIAL_LAB_REF_STATE);
+  const [state, action, pending] = useActionState(recordLabResultAction, { status: "idle" });
 
   if (item.result) {
     return (
@@ -168,10 +167,7 @@ export function LabWorkspace({
   facilityHasLab,
 }: LabWorkspaceProps) {
   const [filter, setFilter] = useState<"all" | "pending" | "completed" | "referred_external" | "abnormal">("all");
-  const [requestState, requestAction, requestPending] = useActionState(
-    createLabRequestAction,
-    INITIAL_LAB_REF_STATE,
-  );
+  const [requestState, requestAction, requestPending] = useActionState(createLabRequestAction, { status: "idle" });
 
   if (!data) {
     return (

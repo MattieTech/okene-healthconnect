@@ -9,8 +9,6 @@ export type StaffActionState = {
   message?: string;
 };
 
-export const INITIAL_STAFF_STATE: StaffActionState = { status: "idle" };
-
 function getStr(formData: FormData, key: string): string {
   const v = formData.get(key);
   return typeof v === "string" ? v.trim() : "";

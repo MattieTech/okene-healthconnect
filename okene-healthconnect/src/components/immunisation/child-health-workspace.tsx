@@ -5,7 +5,6 @@ import { useActionState, useState } from "react";
 import { AlertTriangle, Baby, CheckCircle2, Ruler, Syringe } from "lucide-react";
 import {
   administerVaccineAction,
-  INITIAL_IMMUNISATION_STATE,
   recordGrowthAction,
   registerChildAction,
   resolveDefaulterTaskAction,
@@ -28,10 +27,7 @@ function VaccineDoseRow({
   canAdminister: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState<ImmunisationActionState, FormData>(
-    administerVaccineAction,
-    INITIAL_IMMUNISATION_STATE,
-  );
+  const [state, action, pending] = useActionState<ImmunisationActionState, FormData>(administerVaccineAction, { status: "idle" });
 
   return (
     <div className="rounded-xl border border-line bg-white p-3 text-xs">
@@ -98,10 +94,7 @@ function VaccineDoseRow({
 }
 
 function DefaulterTaskCard({ task, canResolve }: { task: DefaulterTaskItem; canResolve: boolean }) {
-  const [state, action, pending] = useActionState<ImmunisationActionState, FormData>(
-    resolveDefaulterTaskAction,
-    INITIAL_IMMUNISATION_STATE,
-  );
+  const [state, action, pending] = useActionState<ImmunisationActionState, FormData>(resolveDefaulterTaskAction, { status: "idle" });
 
   return (
     <div className="rounded-2xl border border-line bg-warm p-4 text-xs">
@@ -161,18 +154,9 @@ export function ChildHealthWorkspace({
   canResolveTasks: boolean;
   todayIso: string;
 }) {
-  const [regState, regAction, regPending] = useActionState<ImmunisationActionState, FormData>(
-    registerChildAction,
-    INITIAL_IMMUNISATION_STATE,
-  );
-  const [growthState, growthAction, growthPending] = useActionState<ImmunisationActionState, FormData>(
-    recordGrowthAction,
-    INITIAL_IMMUNISATION_STATE,
-  );
-  const [sweepState, sweepAction, sweepPending] = useActionState<ImmunisationActionState, FormData>(
-    runDefaulterSweepAction,
-    INITIAL_IMMUNISATION_STATE,
-  );
+  const [regState, regAction, regPending] = useActionState<ImmunisationActionState, FormData>(registerChildAction, { status: "idle" });
+  const [growthState, growthAction, growthPending] = useActionState<ImmunisationActionState, FormData>(recordGrowthAction, { status: "idle" });
+  const [sweepState, sweepAction, sweepPending] = useActionState<ImmunisationActionState, FormData>(runDefaulterSweepAction, { status: "idle" });
 
   if (registry?.deidentified_mode) {
     return (

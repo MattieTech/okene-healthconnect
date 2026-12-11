@@ -5,7 +5,6 @@ import { AlertTriangle, CheckCircle2, PackagePlus, Pill, ShieldAlert, TrendingDo
 import {
   adjustStockAction,
   dispenseItemAction,
-  INITIAL_PHARMACY_STATE,
   receiveStockAction,
   type PharmacyActionState,
 } from "@/lib/pharmacy/actions";
@@ -25,10 +24,7 @@ function DispenseLineControl({
   canDispense: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState<PharmacyActionState, FormData>(
-    dispenseItemAction,
-    INITIAL_PHARMACY_STATE,
-  );
+  const [state, action, pending] = useActionState<PharmacyActionState, FormData>(dispenseItemAction, { status: "idle" });
 
   return (
     <div className="rounded-xl border border-line bg-white p-3 text-xs">
@@ -100,14 +96,8 @@ export function PharmacyWorkspace({
   canManageInventory: boolean;
   canAuthoriseAdjustment: boolean;
 }) {
-  const [rxState, rxAction, rxPending] = useActionState<PharmacyActionState, FormData>(
-    receiveStockAction,
-    INITIAL_PHARMACY_STATE,
-  );
-  const [adjState, adjAction, adjPending] = useActionState<PharmacyActionState, FormData>(
-    adjustStockAction,
-    INITIAL_PHARMACY_STATE,
-  );
+  const [rxState, rxAction, rxPending] = useActionState<PharmacyActionState, FormData>(receiveStockAction, { status: "idle" });
+  const [adjState, adjAction, adjPending] = useActionState<PharmacyActionState, FormData>(adjustStockAction, { status: "idle" });
 
   const pendingRx = prescriptions.filter((r) => r.status === "pending" || r.status === "partially_dispensed");
 

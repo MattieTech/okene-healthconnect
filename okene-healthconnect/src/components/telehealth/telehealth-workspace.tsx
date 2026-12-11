@@ -5,7 +5,6 @@ import { useActionState } from "react";
 import { AlertCircle, MessageCircle, Send, Video } from "lucide-react";
 import type { PatientListItem } from "@/lib/patients/types";
 import {
-  INITIAL_TELEHEALTH_STATE,
   sendTelehealthMessageAction,
   startTelehealthSessionAction,
 } from "@/lib/telehealth/actions";
@@ -28,14 +27,8 @@ export function TelehealthWorkspace({
   canStartAsStaff,
   canReply,
 }: TelehealthWorkspaceProps) {
-  const [startState, startAction, startPending] = useActionState(
-    startTelehealthSessionAction,
-    INITIAL_TELEHEALTH_STATE,
-  );
-  const [msgState, msgAction, msgPending] = useActionState(
-    sendTelehealthMessageAction,
-    INITIAL_TELEHEALTH_STATE,
-  );
+  const [startState, startAction, startPending] = useActionState(startTelehealthSessionAction, { status: "idle" });
+  const [msgState, msgAction, msgPending] = useActionState(sendTelehealthMessageAction, { status: "idle" });
 
   return (
     <div className="space-y-6">

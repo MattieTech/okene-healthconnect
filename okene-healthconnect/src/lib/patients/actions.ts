@@ -13,8 +13,6 @@ export type PatientMutationState = {
   createdPatientId?: string;
 };
 
-export const INITIAL_PATIENT_MUTATION_STATE: PatientMutationState = { status: "idle" };
-
 function getStr(formData: FormData, key: string): string {
   const v = formData.get(key);
   return typeof v === "string" ? v.trim() : "";

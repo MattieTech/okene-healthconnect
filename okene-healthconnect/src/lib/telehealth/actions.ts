@@ -9,8 +9,6 @@ export type TelehealthActionState = {
   message?: string;
 };
 
-export const INITIAL_TELEHEALTH_STATE: TelehealthActionState = { status: "idle" };
-
 function getStr(formData: FormData, key: string): string {
   const v = formData.get(key);
   return typeof v === "string" ? v.trim() : "";

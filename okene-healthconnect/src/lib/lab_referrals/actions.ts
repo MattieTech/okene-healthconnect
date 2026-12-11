@@ -9,8 +9,6 @@ export type LabRefActionState = {
   message?: string;
 };
 
-export const INITIAL_LAB_REF_STATE: LabRefActionState = { status: "idle" };
-
 function getStr(formData: FormData, key: string): string {
   const v = formData.get(key);
   return typeof v === "string" ? v.trim() : "";

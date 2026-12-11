@@ -4,7 +4,6 @@ import { useActionState, useState } from "react";
 import { Bell, BookOpen, Check, Languages, MessageSquareHeart, Send } from "lucide-react";
 import type { FacilitySummary } from "@/lib/appointments/types";
 import {
-  INITIAL_COMMUNITY_STATE,
   markNotificationReadAction,
   sendPatientNotificationAction,
   submitPatientFeedbackAction,
@@ -37,14 +36,8 @@ export function EducationWorkspace({
 }: EducationWorkspaceProps) {
   const [tab, setTab] = useState<"education" | "notifications" | "feedback">("education");
   const [lang, setLang] = useState<"en" | "ebira">("en");
-  const [sendState, sendAction, sendPending] = useActionState(
-    sendPatientNotificationAction,
-    INITIAL_COMMUNITY_STATE,
-  );
-  const [fbState, fbAction, fbPending] = useActionState(
-    submitPatientFeedbackAction,
-    INITIAL_COMMUNITY_STATE,
-  );
+  const [sendState, sendAction, sendPending] = useActionState(sendPatientNotificationAction, { status: "idle" });
+  const [fbState, fbAction, fbPending] = useActionState(submitPatientFeedbackAction, { status: "idle" });
 
   return (
     <div className="space-y-6">

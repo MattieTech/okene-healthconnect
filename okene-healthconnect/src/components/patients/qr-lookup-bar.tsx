@@ -3,16 +3,12 @@
 import { useActionState } from "react";
 import { QrCode, Search } from "lucide-react";
 import {
-  INITIAL_PATIENT_MUTATION_STATE,
   lookupPatientByQrAction,
   type PatientMutationState,
 } from "@/lib/patients/actions";
 
 export function QrLookupBar() {
-  const [state, formAction, isPending] = useActionState<PatientMutationState, FormData>(
-    lookupPatientByQrAction,
-    INITIAL_PATIENT_MUTATION_STATE,
-  );
+  const [state, formAction, isPending] = useActionState<PatientMutationState, FormData>(lookupPatientByQrAction, { status: "idle" });
 
   return (
     <div className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6">

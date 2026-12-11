@@ -6,7 +6,6 @@ import { CalendarPlus, CheckCircle2, Clock, RefreshCw, XCircle } from "lucide-re
 import {
   bookAppointmentAction,
   cancelAppointmentAction,
-  INITIAL_APPOINTMENT_ACTION_STATE,
   rescheduleAppointmentAction,
   type AppointmentActionState,
 } from "@/lib/appointments/actions";
@@ -19,14 +18,8 @@ import { Reveal } from "@/components/motion/scroll-reveal";
 function PatientAppointmentActions({ apt, todayIso }: { apt: AppointmentItem; todayIso: string }) {
   const [mode, setMode] = useState<"none" | "reschedule" | "cancel">("none");
   const prefersReduced = useReducedMotion();
-  const [reschedState, reschedAction, reschedPending] = useActionState<AppointmentActionState, FormData>(
-    rescheduleAppointmentAction,
-    INITIAL_APPOINTMENT_ACTION_STATE,
-  );
-  const [cancelState, cancelAction, cancelPending] = useActionState<AppointmentActionState, FormData>(
-    cancelAppointmentAction,
-    INITIAL_APPOINTMENT_ACTION_STATE,
-  );
+  const [reschedState, reschedAction, reschedPending] = useActionState<AppointmentActionState, FormData>(rescheduleAppointmentAction, { status: "idle" });
+  const [cancelState, cancelAction, cancelPending] = useActionState<AppointmentActionState, FormData>(cancelAppointmentAction, { status: "idle" });
 
   if (!["scheduled", "missed"].includes(apt.status)) return null;
 
@@ -120,10 +113,7 @@ export function PatientAppointmentsView({
   const prefersReduced = useReducedMotion();
   const [selectedService, setSelectedService] = useState("");
   const [selectedDate, setSelectedDate] = useState(todayIso);
-  const [bookState, bookAction, bookPending] = useActionState<AppointmentActionState, FormData>(
-    bookAppointmentAction,
-    INITIAL_APPOINTMENT_ACTION_STATE,
-  );
+  const [bookState, bookAction, bookPending] = useActionState<AppointmentActionState, FormData>(bookAppointmentAction, { status: "idle" });
 
   const activeStep = bookState.status === "success" ? 3 : selectedService && selectedDate ? 3 : selectedService ? 2 : 1;
 

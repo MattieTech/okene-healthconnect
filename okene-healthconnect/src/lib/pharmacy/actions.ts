@@ -9,8 +9,6 @@ export type PharmacyActionState = {
   message?: string;
 };
 
-export const INITIAL_PHARMACY_STATE: PharmacyActionState = { status: "idle" };
-
 function getStr(formData: FormData, key: string): string {
   const v = formData.get(key);
   return typeof v === "string" ? v.trim() : "";

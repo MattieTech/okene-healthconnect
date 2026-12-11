@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, UserPlus } from "lucide-react";
 import {
-  INITIAL_PATIENT_MUTATION_STATE,
   registerWalkInPatientAction,
   type PatientMutationState,
 } from "@/lib/patients/actions";
@@ -26,10 +25,7 @@ const OKENE_WARDS = [
 export function WalkInRegisterPanel({ canRecordClinical }: { canRecordClinical: boolean }) {
   const [open, setOpen] = useState(false);
   const [confirmDuplicateOverride, setConfirmDuplicateOverride] = useState(false);
-  const [state, formAction, isPending] = useActionState<PatientMutationState, FormData>(
-    registerWalkInPatientAction,
-    INITIAL_PATIENT_MUTATION_STATE,
-  );
+  const [state, formAction, isPending] = useActionState<PatientMutationState, FormData>(registerWalkInPatientAction, { status: "idle" });
 
   const isExpanded = open || state.status === "duplicate_review" || state.status === "error";
 

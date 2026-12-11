@@ -5,7 +5,6 @@ import { useActionState, useState } from "react";
 import { Activity, AlertTriangle, ChevronDown, ChevronUp, HeartPulse, Pill, Stethoscope } from "lucide-react";
 import type { AppointmentItem } from "@/lib/appointments/types";
 import {
-  INITIAL_CLINICAL_ACTION_STATE,
   recordConsultationAction,
   recordVitalSignsAction,
   type ClinicalActionState,
@@ -44,14 +43,8 @@ export function ClinicalConsultationWorkspace({
   const [showVitalsForm, setShowVitalsForm] = useState(!canAuthorConsultations);
   const [showConsultForm, setShowConsultForm] = useState(canAuthorConsultations);
 
-  const [vitalState, vitalAction, vitalPending] = useActionState<ClinicalActionState, FormData>(
-    recordVitalSignsAction,
-    INITIAL_CLINICAL_ACTION_STATE,
-  );
-  const [consultState, consultAction, consultPending] = useActionState<ClinicalActionState, FormData>(
-    recordConsultationAction,
-    INITIAL_CLINICAL_ACTION_STATE,
-  );
+  const [vitalState, vitalAction, vitalPending] = useActionState<ClinicalActionState, FormData>(recordVitalSignsAction, { status: "idle" });
+  const [consultState, consultAction, consultPending] = useActionState<ClinicalActionState, FormData>(recordConsultationAction, { status: "idle" });
 
   return (
     <div className="space-y-6">

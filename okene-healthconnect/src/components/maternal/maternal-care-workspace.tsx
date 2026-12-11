@@ -5,7 +5,6 @@ import { useActionState, useState } from "react";
 import { AlertTriangle, CalendarHeart, HeartHandshake, Lock, ShieldCheck } from "lucide-react";
 import type { FacilitySummary } from "@/lib/appointments/types";
 import {
-  INITIAL_MATERNAL_ACTION_STATE,
   recordAncVisitAction,
   recordDeliveryAction,
   recordFamilyPlanningAction,
@@ -23,18 +22,9 @@ import type { PatientListItem } from "@/lib/patients/types";
 
 function EpisodeActionsPanel({ ep, todayIso }: { ep: ANCEpisodeItem; todayIso: string }) {
   const [panel, setPanel] = useState<"none" | "anc_visit" | "delivery" | "pnc">("none");
-  const [visitState, visitAction, visitPending] = useActionState<MaternalActionState, FormData>(
-    recordAncVisitAction,
-    INITIAL_MATERNAL_ACTION_STATE,
-  );
-  const [delState, delAction, delPending] = useActionState<MaternalActionState, FormData>(
-    recordDeliveryAction,
-    INITIAL_MATERNAL_ACTION_STATE,
-  );
-  const [pncState, pncAction, pncPending] = useActionState<MaternalActionState, FormData>(
-    recordPostnatalVisitAction,
-    INITIAL_MATERNAL_ACTION_STATE,
-  );
+  const [visitState, visitAction, visitPending] = useActionState<MaternalActionState, FormData>(recordAncVisitAction, { status: "idle" });
+  const [delState, delAction, delPending] = useActionState<MaternalActionState, FormData>(recordDeliveryAction, { status: "idle" });
+  const [pncState, pncAction, pncPending] = useActionState<MaternalActionState, FormData>(recordPostnatalVisitAction, { status: "idle" });
 
   return (
     <div className="mt-4 space-y-3 border-t border-line pt-3">
@@ -169,14 +159,8 @@ export function MaternalCareWorkspace({
   canWriteMaternal: boolean;
   todayIso: string;
 }) {
-  const [regState, regAction, regPending] = useActionState<MaternalActionState, FormData>(
-    registerPregnancyAction,
-    INITIAL_MATERNAL_ACTION_STATE,
-  );
-  const [fpState, fpAction, fpPending] = useActionState<MaternalActionState, FormData>(
-    recordFamilyPlanningAction,
-    INITIAL_MATERNAL_ACTION_STATE,
-  );
+  const [regState, regAction, regPending] = useActionState<MaternalActionState, FormData>(registerPregnancyAction, { status: "idle" });
+  const [fpState, fpAction, fpPending] = useActionState<MaternalActionState, FormData>(recordFamilyPlanningAction, { status: "idle" });
 
   if (episodesData?.deidentified_mode) {
     return (

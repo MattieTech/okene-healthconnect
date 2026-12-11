@@ -21,7 +21,6 @@ import {
   cancelAppointmentAction,
   checkInAppointmentAction,
   completeConsultationAction,
-  INITIAL_APPOINTMENT_ACTION_STATE,
   processMissedAppointmentsAction,
   rescheduleAppointmentAction,
   startConsultationAction,
@@ -53,18 +52,9 @@ function AppointmentRowActions({
   todayIso: string;
 }) {
   const [mode, setMode] = useState<"none" | "triage" | "reschedule" | "cancel">("none");
-  const [triageState, triageAction, triagePending] = useActionState<AppointmentActionState, FormData>(
-    triageAppointmentAction,
-    INITIAL_APPOINTMENT_ACTION_STATE,
-  );
-  const [reschedState, reschedAction, reschedPending] = useActionState<AppointmentActionState, FormData>(
-    rescheduleAppointmentAction,
-    INITIAL_APPOINTMENT_ACTION_STATE,
-  );
-  const [cancelState, cancelAction, cancelPending] = useActionState<AppointmentActionState, FormData>(
-    cancelAppointmentAction,
-    INITIAL_APPOINTMENT_ACTION_STATE,
-  );
+  const [triageState, triageAction, triagePending] = useActionState<AppointmentActionState, FormData>(triageAppointmentAction, { status: "idle" });
+  const [reschedState, reschedAction, reschedPending] = useActionState<AppointmentActionState, FormData>(rescheduleAppointmentAction, { status: "idle" });
+  const [cancelState, cancelAction, cancelPending] = useActionState<AppointmentActionState, FormData>(cancelAppointmentAction, { status: "idle" });
 
   return (
     <div className="space-y-2">
@@ -223,14 +213,8 @@ export function StaffQueueWorkspace({
   selectedDate: string;
 }) {
   const [showBooking, setShowBooking] = useState(false);
-  const [bookState, bookAction, bookPending] = useActionState<AppointmentActionState, FormData>(
-    bookAppointmentAction,
-    INITIAL_APPOINTMENT_ACTION_STATE,
-  );
-  const [sweepState, sweepAction, sweepPending] = useActionState<AppointmentActionState, FormData>(
-    processMissedAppointmentsAction,
-    INITIAL_APPOINTMENT_ACTION_STATE,
-  );
+  const [bookState, bookAction, bookPending] = useActionState<AppointmentActionState, FormData>(bookAppointmentAction, { status: "idle" });
+  const [sweepState, sweepAction, sweepPending] = useActionState<AppointmentActionState, FormData>(processMissedAppointmentsAction, { status: "idle" });
 
   const stats: QueueStats | null = board?.stats ?? null;
   const nowServing = board?.now_serving ?? [];

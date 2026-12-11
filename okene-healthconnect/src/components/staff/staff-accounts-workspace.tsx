@@ -5,7 +5,6 @@ import { CheckCircle2, ShieldAlert, UserPlus, Users } from "lucide-react";
 import type { FacilitySummary } from "@/lib/appointments/types";
 import {
   createStaffAccountAction,
-  INITIAL_STAFF_STATE,
   toggleStaffActiveAction,
 } from "@/lib/staff_accounts/actions";
 import type { StaffAccountItem } from "@/lib/staff_accounts/types";
@@ -36,7 +35,7 @@ export function StaffAccountsWorkspace({
   isSystemAdmin,
 }: StaffAccountsWorkspaceProps) {
   const [filter, setFilter] = useState<"all" | "active" | "inactive">("active");
-  const [state, action, pending] = useActionState(createStaffAccountAction, INITIAL_STAFF_STATE);
+  const [state, action, pending] = useActionState(createStaffAccountAction, { status: "idle" });
 
   const availableRoles = isSystemAdmin
     ? STAFF_ROLE_OPTIONS

@@ -9,8 +9,6 @@ export type CommunityActionState = {
   message?: string;
 };
 
-export const INITIAL_COMMUNITY_STATE: CommunityActionState = { status: "idle" };
-
 function getStr(formData: FormData, key: string): string {
   const v = formData.get(key);
   return typeof v === "string" ? v.trim() : "";
