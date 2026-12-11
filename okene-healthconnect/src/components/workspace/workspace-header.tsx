@@ -1,7 +1,32 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { Activity, Baby, BarChart3, BookOpen, CalendarClock, FileText, Home, LayoutDashboard, LogOut, Microscope, Pill, Send, Stethoscope, Syringe, Users, Video, Wifi } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import {
+  Activity,
+  Baby,
+  BarChart3,
+  BookOpen,
+  Building2,
+  CalendarClock,
+  FileText,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  type LucideIcon,
+  Menu,
+  Microscope,
+  Pill,
+  Send,
+  Stethoscope,
+  Syringe,
+  Users,
+  Video,
+  Wifi,
+  X,
+} from "lucide-react";
 import { InactivityGuard } from "@/components/auth/inactivity-guard";
+import { Logo } from "@/components/brand/logo";
 import { routes } from "@/config/site";
 import { signOutAction } from "@/lib/auth/actions";
 import {
@@ -16,6 +41,7 @@ import {
   PATIENT_REGISTRY_ROLES,
   PHARMACY_ROLES,
   REFERRAL_ROLES,
+  ROLE_LABELS,
   TELEHEALTH_ROLES,
   type UserRole,
 } from "@/lib/auth/roles";
@@ -41,6 +67,27 @@ type NavKey =
   | "patient_records"
   | "patient_appointments";
 
+type NavItem = {
+  key: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  visible: boolean;
+};
+
+type NavGroup = {
+  id: string;
+  label: string;
+  href: string;
+  items: NavItem[];
+};
+
+function getInitials(profile: UserProfileSummary): string {
+  const f = profile.firstName?.trim().charAt(0) ?? "";
+  const l = profile.lastName?.trim().charAt(0) ?? "";
+  return (f + l).toUpperCase() || "OH";
+}
+
 export function WorkspaceHeader({
   profile,
   activeNav,
@@ -48,6 +95,8 @@ export function WorkspaceHeader({
   profile: UserProfileSummary;
   activeNav: NavKey;
 }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   const canAccessPatientRegistry = (PATIENT_REGISTRY_ROLES as readonly UserRole[]).includes(profile.role);
   const canManageAppointments = (APPOINTMENT_STAFF_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessConsultations = (CLINICAL_CARE_ROLES as readonly UserRole[]).includes(profile.role);
@@ -61,247 +110,280 @@ export function WorkspaceHeader({
   const canAccessDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
   const dashboardHref = getDashboardForRole(profile.role);
 
+  const groups: NavGroup[] =
+    profile.role === "patient"
+      ? [
+          {
+            id: "overview",
+            label: "Overview",
+            href: dashboardHref,
+            items: [
+              { key: "dashboard", label: "My Dashboard", href: dashboardHref, icon: LayoutDashboard, visible: true },
+              {
+                key: "patient_records",
+                label: "QR Card & Health Record",
+                href: routes.patientRecords,
+                icon: FileText,
+                visible: true,
+              },
+              {
+                key: "patient_appointments",
+                label: "Appointments",
+                href: routes.patientAppointments,
+                icon: CalendarClock,
+                visible: true,
+              },
+              { key: "centres", label: "Okene Centres", href: routes.centres, icon: Building2, visible: true },
+            ],
+          },
+          {
+            id: "care",
+            label: "Care & Support",
+            href: routes.telehealth,
+            items: [
+              { key: "telehealth", label: "Telehealth Chat", href: routes.telehealth, icon: Video, visible: true },
+              {
+                key: "education",
+                label: "Health Guides & Feedback",
+                href: routes.education,
+                icon: BookOpen,
+                visible: true,
+              },
+            ],
+          },
+        ]
+      : [
+          {
+            id: "overview",
+            label: "Overview",
+            href: dashboardHref,
+            items: [
+              { key: "dashboard", label: "Dashboard", href: dashboardHref, icon: LayoutDashboard, visible: true },
+              { key: "patients", label: "Patient Registry", href: routes.patients, icon: Users, visible: canAccessPatientRegistry },
+              {
+                key: "appointments",
+                label: "Queue & Bookings",
+                href: routes.appointments,
+                icon: CalendarClock,
+                visible: canManageAppointments,
+              },
+              { key: "analytics", label: "Reports & Alerts", href: routes.analytics, icon: BarChart3, visible: canAccessAnalytics },
+              { key: "centres", label: "Okene PHCs", href: routes.centres, icon: Building2, visible: true },
+            ],
+          },
+          {
+            id: "patient_care",
+            label: "Patient Care",
+            href: canAccessPatientRegistry ? routes.patients : routes.appointments,
+            items: [
+              { key: "patients", label: "Patient Registry", href: routes.patients, icon: Users, visible: canAccessPatientRegistry },
+              {
+                key: "appointments",
+                label: "Queue & Appointments",
+                href: routes.appointments,
+                icon: CalendarClock,
+                visible: canManageAppointments,
+              },
+              {
+                key: "consultations",
+                label: "Consultations & Vitals",
+                href: routes.consultations,
+                icon: Stethoscope,
+                visible: canAccessConsultations,
+              },
+              { key: "telehealth", label: "Telehealth", href: routes.telehealth, icon: Video, visible: canAccessTelehealth },
+            ],
+          },
+          {
+            id: "maternal_child",
+            label: "Maternal & Child",
+            href: canAccessConsultations ? routes.maternalCare : routes.childHealth,
+            items: [
+              {
+                key: "maternal",
+                label: "Maternal, ANC & Family Planning",
+                href: routes.maternalCare,
+                icon: Baby,
+                visible: canAccessConsultations,
+              },
+              {
+                key: "child_health",
+                label: "Child Health & Immunisation",
+                href: routes.childHealth,
+                icon: Syringe,
+                visible: canAccessChildHealth,
+              },
+            ],
+          },
+          {
+            id: "clinical_services",
+            label: "Clinical Services",
+            href: canAccessPharmacy ? routes.pharmacy : canAccessLab ? routes.laboratory : routes.referrals,
+            items: [
+              { key: "pharmacy", label: "Pharmacy & Stock", href: routes.pharmacy, icon: Pill, visible: canAccessPharmacy },
+              { key: "laboratory", label: "Laboratory", href: routes.laboratory, icon: Microscope, visible: canAccessLab },
+              { key: "referrals", label: "Hospital Referrals", href: routes.referrals, icon: Send, visible: canAccessReferrals },
+              {
+                key: "disease_management",
+                label: "Disease Care",
+                href: routes.diseaseManagement,
+                icon: Activity,
+                visible: canAccessDiseases,
+              },
+            ],
+          },
+          {
+            id: "community_reports",
+            label: "Outreach & Reports",
+            href: canAccessAnalytics ? routes.analytics : routes.community,
+            items: [
+              { key: "community", label: "Community Health", href: routes.community, icon: Home, visible: canAccessCommunity },
+              { key: "education", label: "Education & Feedback", href: routes.education, icon: BookOpen, visible: true },
+              { key: "offline_sync", label: "Offline Sync", href: routes.offlineSync, icon: Wifi, visible: true },
+              { key: "analytics", label: "Analytics & Reports", href: routes.analytics, icon: BarChart3, visible: canAccessAnalytics },
+            ],
+          },
+        ];
+
+  const visibleGroups = groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => i.visible) }))
+    .filter((g) => g.items.length > 0);
+
+  const detectedGroupId =
+    visibleGroups.find((g) => g.id !== "overview" && g.items.some((i) => i.key === activeNav))?.id ??
+    visibleGroups[0]?.id ??
+    "overview";
+
+  const [selectedGroupId, setSelectedGroupId] = useState<string>(detectedGroupId);
+  const currentGroup = visibleGroups.find((g) => g.id === selectedGroupId) ?? visibleGroups[0];
+
+  const fullName = `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim() || profile.email || "User";
+
   return (
     <>
       <InactivityGuard />
       <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-md print:hidden">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5 sm:px-8">
-          <div className="flex shrink-0 items-center gap-2.5">
+        {/* Tier 1: Primary Navigation Bar */}
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+          <div className="flex shrink-0 items-center gap-3">
             <Logo />
+            <span className="hidden rounded-full border border-line bg-soft px-2.5 py-0.5 text-[11px] font-bold text-berry xl:inline-flex">
+              {ROLE_LABELS[profile.role]}
+            </span>
           </div>
 
-          <nav aria-label="Workspace navigation" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap py-1">
-            <Link
-              href={dashboardHref}
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                activeNav === "dashboard" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-              )}
-            >
-              <LayoutDashboard className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Overview</span>
-            </Link>
-
-            {canAccessPatientRegistry && (
-              <Link
-                href={routes.patients}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "patients" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Users className="size-4" aria-hidden="true" />
-                <span className="hidden md:inline">Patients</span>
-              </Link>
-            )}
-
-            {canManageAppointments && (
-              <Link
-                href={routes.appointments}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "appointments" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <CalendarClock className="size-4" aria-hidden="true" />
-                <span className="hidden md:inline">Queue</span>
-              </Link>
-            )}
-
-            {canAccessConsultations && (
-              <>
-                <Link
-                  href={routes.consultations}
+          <nav aria-label="Primary sections" className="hidden items-center gap-1 lg:flex">
+            {visibleGroups.map((group) => {
+              const isActive = group.id === currentGroup?.id;
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  onClick={() => setSelectedGroupId(group.id)}
                   className={cn(
-                    "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                    activeNav === "consultations" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                  )}
-                >
-                  <Stethoscope className="size-4" aria-hidden="true" />
-                  <span>Consults</span>
-                </Link>
-                <Link
-                  href={routes.maternalCare}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                    activeNav === "maternal" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                  )}
-                >
-                  <Baby className="size-4" aria-hidden="true" />
-                  <span className="hidden lg:inline">Maternal</span>
-                </Link>
-              </>
-            )}
-
-            {canAccessChildHealth && (
-              <Link
-                href={routes.childHealth}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "child_health" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Syringe className="size-4" aria-hidden="true" />
-                <span className="hidden lg:inline">Child &amp; NPI</span>
-              </Link>
-            )}
-
-            {canAccessPharmacy && (
-              <Link
-                href={routes.pharmacy}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "pharmacy" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Pill className="size-4" aria-hidden="true" />
-                <span>Pharmacy</span>
-              </Link>
-            )}
-
-            {canAccessLab && (
-              <Link
-                href={routes.laboratory}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "laboratory" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Microscope className="size-4" aria-hidden="true" />
-                <span>Lab</span>
-              </Link>
-            )}
-
-            {canAccessReferrals && (
-              <Link
-                href={routes.referrals}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "referrals" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Send className="size-4" aria-hidden="true" />
-                <span>Referrals</span>
-              </Link>
-            )}
-
-            {canAccessCommunity && (
-              <Link
-                href={routes.community}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "community" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Home className="size-4" aria-hidden="true" />
-                <span>Community</span>
-              </Link>
-            )}
-
-            <Link
-              href={routes.education}
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                activeNav === "education" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-              )}
-            >
-              <BookOpen className="size-4" aria-hidden="true" />
-              <span>Education</span>
-            </Link>
-
-            {profile.role !== "patient" && (
-              <Link
-                href={routes.offlineSync}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "offline_sync" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Wifi className="size-4" aria-hidden="true" />
-                <span>Offline</span>
-              </Link>
-            )}
-
-            {canAccessAnalytics && (
-              <Link
-                href={routes.analytics}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "analytics" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <BarChart3 className="size-4" aria-hidden="true" />
-                <span>Analytics</span>
-              </Link>
-            )}
-
-            {canAccessTelehealth && (
-              <Link
-                href={routes.telehealth}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "telehealth" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Video className="size-4" aria-hidden="true" />
-                <span>Telehealth</span>
-              </Link>
-            )}
-
-            {canAccessDiseases && (
-              <Link
-                href={routes.diseaseManagement}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
-                  activeNav === "disease_management"
-                    ? "bg-blush text-berry"
-                    : "text-muted hover:bg-soft hover:text-berry",
-                )}
-              >
-                <Activity className="size-4" aria-hidden="true" />
-                <span className="hidden lg:inline">Diseases</span>
-              </Link>
-            )}
-
-            {profile.role === "patient" && (
-              <>
-                <Link
-                  href={routes.patientRecords}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
-                    activeNav === "patient_records" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
-                  )}
-                >
-                  <FileText className="size-4" aria-hidden="true" />
-                  <span>QR Card &amp; EHR</span>
-                </Link>
-                <Link
-                  href={routes.patientAppointments}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
-                    activeNav === "patient_appointments"
-                      ? "bg-blush text-berry"
+                    "inline-flex h-9 cursor-pointer items-center rounded-full px-3.5 text-xs font-bold whitespace-nowrap transition-all",
+                    isActive
+                      ? "bg-berry text-white shadow-xs"
                       : "text-muted hover:bg-soft hover:text-berry",
                   )}
                 >
-                  <CalendarClock className="size-4" aria-hidden="true" />
-                  <span>Appointments</span>
-                </Link>
-              </>
-            )}
-
+                  {group.label}
+                </button>
+              );
+            })}
           </nav>
 
-          <form action={signOutAction} className="shrink-0">
+          <div className="flex shrink-0 items-center gap-2.5">
+            <div className="hidden items-center gap-2 rounded-full border border-line bg-warm py-1 pr-3 pl-1.5 sm:flex">
+              <span className="inline-flex size-6 items-center justify-center rounded-full bg-blush text-[11px] font-extrabold text-berry">
+                {getInitials(profile)}
+              </span>
+              <span className="max-w-28 truncate text-xs font-semibold text-ink">{fullName}</span>
+            </div>
+
+            <form action={signOutAction}>
+              <button
+                type="submit"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink transition-colors hover:border-berry/30 hover:bg-blush hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <LogOut className="size-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Sign out</span>
+              </button>
+            </form>
+
             <button
-              type="submit"
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-soft hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-label="Toggle workspace menu"
+              className="inline-flex size-9 items-center justify-center rounded-full border border-line bg-white text-ink lg:hidden"
             >
-              <LogOut className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Sign out</span>
+              {mobileOpen ? <X className="size-4" /> : <Menu className="size-4" />}
             </button>
-          </form>
+          </div>
         </div>
+
+        {/* Tier 2: Contextual Sub-Navigation Strip */}
+        {currentGroup && (
+          <div className="hidden border-t border-line/70 bg-warm/80 lg:block">
+            <div className="mx-auto flex h-11 max-w-6xl items-center gap-1.5 px-5 sm:px-8">
+              <span className="mr-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+                {currentGroup.label}:
+              </span>
+              {currentGroup.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = item.key === activeNav;
+                return (
+                  <Link
+                    key={`${currentGroup.id}-${item.key}`}
+                    href={item.href}
+                    className={cn(
+                      "inline-flex h-7.5 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors",
+                      isActive
+                        ? "bg-blush text-berry ring-1 ring-berry/20"
+                        : "text-muted hover:bg-white hover:text-ink",
+                    )}
+                  >
+                    <Icon className="size-3.5" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Mobile Drawer */}
+        {mobileOpen && (
+          <div className="border-t border-line bg-white px-5 py-4 lg:hidden">
+            <div className="space-y-4">
+              {visibleGroups.map((group) => (
+                <div key={group.id}>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted">{group.label}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = item.key === activeNav;
+                      return (
+                        <Link
+                          key={`mob-${group.id}-${item.key}`}
+                          href={item.href}
+                          onClick={() => setMobileOpen(false)}
+                          className={cn(
+                            "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold",
+                            isActive ? "bg-blush text-berry" : "border border-line bg-warm text-ink",
+                          )}
+                        >
+                          <Icon className="size-3.5" aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
     </>
   );

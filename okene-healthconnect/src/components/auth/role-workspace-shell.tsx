@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Activity,
   ArrowRight,
@@ -9,7 +10,6 @@ import {
   CheckCircle2,
   FlaskConical,
   Home,
-  KeyRound,
   Microscope,
   Pill,
   QrCode,
@@ -122,82 +122,29 @@ export async function RoleWorkspaceShell({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
               {canOpenPatientRegistry && (
                 <ButtonLink href={routes.patients} variant="primary" size="md">
-                  <Users /> Open Patient Registry &amp; EHR <ArrowRight />
+                  <Users /> Patient Registry <ArrowRight />
                 </ButtonLink>
               )}
               {canManageQueue && (
                 <ButtonLink href={routes.appointments} variant="accent" size="md">
-                  <CalendarClock /> Smart Queue &amp; Bookings <ArrowRight />
-                </ButtonLink>
-              )}
-              {canOpenConsultations && (
-                <>
-                  <ButtonLink href={routes.consultations} variant="secondary" size="md">
-                    <Stethoscope /> Consultations &amp; Vitals
-                  </ButtonLink>
-                  <ButtonLink href={routes.maternalCare} variant="secondary" size="md">
-                    <Baby /> Maternal &amp; ANC Care
-                  </ButtonLink>
-                </>
-              )}
-              {canOpenChildHealth && (
-                <ButtonLink href={routes.childHealth} variant="secondary" size="md">
-                  <Syringe /> Child Health &amp; Immunisation
-                </ButtonLink>
-              )}
-              {canOpenPharmacy && (
-                <ButtonLink href={routes.pharmacy} variant="secondary" size="md">
-                  <Pill /> Pharmacy &amp; Stock
-                </ButtonLink>
-              )}
-              {canOpenLab && (
-                <ButtonLink href={routes.laboratory} variant="secondary" size="md">
-                  <Microscope /> Laboratory
-                </ButtonLink>
-              )}
-              {canOpenReferrals && (
-                <ButtonLink href={routes.referrals} variant="secondary" size="md">
-                  <Send /> Referrals
-                </ButtonLink>
-              )}
-              {canOpenCommunity && (
-                <ButtonLink href={routes.community} variant="secondary" size="md">
-                  <Home /> Community Health
-                </ButtonLink>
-              )}
-              <ButtonLink href={routes.education} variant="secondary" size="md">
-                <BookOpen /> Education &amp; Feedback
-              </ButtonLink>
-              {profile.role !== "patient" && (
-                <ButtonLink href={routes.offlineSync} variant="secondary" size="md">
-                  <Wifi /> Offline Sync
+                  <CalendarClock /> Queue &amp; Bookings
                 </ButtonLink>
               )}
               {canOpenAnalytics && (
                 <ButtonLink href={routes.analytics} variant="secondary" size="md">
-                  <BarChart3 /> Analytics &amp; AI
-                </ButtonLink>
-              )}
-              {canOpenTelehealth && (
-                <ButtonLink href={routes.telehealth} variant="secondary" size="md">
-                  <Video /> Telehealth
-                </ButtonLink>
-              )}
-              {canOpenDiseases && (
-                <ButtonLink href={routes.diseaseManagement} variant="secondary" size="md">
-                  <Activity /> Disease Registers
+                  <BarChart3 /> Reports &amp; Alerts
                 </ButtonLink>
               )}
               {profile.role === "patient" && (
                 <>
                   <ButtonLink href={routes.patientAppointments} variant="primary" size="md">
-                    <CalendarClock /> Book / View Appointments <ArrowRight />
+                    <CalendarClock /> Book Appointment <ArrowRight />
                   </ButtonLink>
                   <ButtonLink href={routes.patientRecords} variant="secondary" size="md">
-                    <QrCode /> My Health Record &amp; QR Card
+                    <QrCode /> My QR Card
                   </ButtonLink>
                 </>
               )}
@@ -206,9 +153,6 @@ export async function RoleWorkspaceShell({
                   <UserCog /> Complete Profile Setup
                 </ButtonLink>
               )}
-              <ButtonLink href={routes.centres} variant="secondary" size="md">
-                Okene PHCs
-              </ButtonLink>
             </div>
           </div>
 
@@ -315,21 +259,148 @@ export async function RoleWorkspaceShell({
           </section>
         )}
 
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7">
-          <div className="flex items-center gap-2 text-sm font-bold text-ink">
-            <KeyRound className="size-4 text-berry" aria-hidden="true" />
-            <h2>Active Backend-Enforced Permissions ({profile.permissions.length})</h2>
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-extrabold tracking-tight text-ink">Care &amp; Operations Directory</h2>
+              <p className="text-xs text-muted">Quick access to clinical services and facility tools for your role.</p>
+            </div>
           </div>
-          <ul className="mt-3.5 flex flex-wrap gap-2">
-            {profile.permissions.map((perm) => (
-              <li
-                key={perm}
-                className="rounded-full border border-line bg-warm px-3 py-1 font-mono text-xs font-medium text-ink"
-              >
-                {perm}
-              </li>
-            ))}
-          </ul>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              {
+                show: canOpenPatientRegistry,
+                href: routes.patients,
+                title: "Patient Registry & Records",
+                desc: "Search patients, register walk-ins, and issue QR health cards.",
+                icon: Users,
+              },
+              {
+                show: canManageQueue,
+                href: routes.appointments,
+                title: "Appointments & Waiting Queue",
+                desc: "Manage clinic bookings, check-ins, and priority triage.",
+                icon: CalendarClock,
+              },
+              {
+                show: canOpenConsultations,
+                href: routes.consultations,
+                title: "Consultations & Vitals",
+                desc: "Capture vital signs, clinical notes, diagnoses, and prescriptions.",
+                icon: Stethoscope,
+              },
+              {
+                show: canOpenConsultations,
+                href: routes.maternalCare,
+                title: "Maternal & Antenatal Care",
+                desc: "Track pregnancy visits, risk alerts, postnatal care, and family planning.",
+                icon: Baby,
+              },
+              {
+                show: canOpenChildHealth,
+                href: routes.childHealth,
+                title: "Child Health & Immunisation",
+                desc: "Monitor child growth, vaccination schedules, and overdue follow-ups.",
+                icon: Syringe,
+              },
+              {
+                show: canOpenPharmacy,
+                href: routes.pharmacy,
+                title: "Pharmacy & Medicine Stock",
+                desc: "Dispense prescriptions by earliest expiry and track stock levels.",
+                icon: Pill,
+              },
+              {
+                show: canOpenLab,
+                href: routes.laboratory,
+                title: "Laboratory Investigations",
+                desc: "Order diagnostic tests, track samples, and review abnormal alerts.",
+                icon: Microscope,
+              },
+              {
+                show: canOpenReferrals,
+                href: routes.referrals,
+                title: "Hospital Referrals",
+                desc: "Issue referral slips to Reference Hospital, Okene and log outcomes.",
+                icon: Send,
+              },
+              {
+                show: canOpenDiseases,
+                href: routes.diseaseManagement,
+                title: "Infectious & Chronic Care",
+                desc: "Track Malaria, TB, Hypertension, and Diabetes follow-up trends.",
+                icon: Activity,
+              },
+              {
+                show: canOpenCommunity,
+                href: routes.community,
+                title: "Community Health & Outreach",
+                desc: "Register households, log CHW home visits, and schedule screenings.",
+                icon: Home,
+              },
+              {
+                show: canOpenTelehealth,
+                href: routes.telehealth,
+                title: "Telehealth & Remote Advice",
+                desc: "Message patients and provide remote follow-up consultations.",
+                icon: Video,
+              },
+              {
+                show: true,
+                href: routes.education,
+                title: "Health Education & Feedback",
+                desc: "Browse English/Ebira health guides, reminders, and clinic ratings.",
+                icon: BookOpen,
+              },
+              {
+                show: profile.role !== "patient",
+                href: routes.offlineSync,
+                title: "Offline Field Sync",
+                desc: "Record community visits offline and manage clinic device access.",
+                icon: Wifi,
+              },
+              {
+                show: canOpenAnalytics,
+                href: routes.analytics,
+                title: "Analytics, Alerts & Reports",
+                desc: "Review clinic wait times, preventive alerts, and NHMIS exports.",
+                icon: BarChart3,
+              },
+              {
+                show: true,
+                href: routes.centres,
+                title: "Okene Healthcare Centres",
+                desc: "View participating Okene PHCs, wards, hours, and services.",
+                icon: Building2,
+              },
+            ]
+              .filter((item) => item.show)
+              .map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="group flex items-start gap-3.5 rounded-2xl border border-line bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-soft"
+                  >
+                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-berry transition-colors group-hover:bg-berry group-hover:text-white">
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-ink group-hover:text-berry">{item.title}</h3>
+                        <ArrowRight
+                          className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-berry"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-muted">{item.desc}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+          </div>
         </section>
       </main>
     </div>
