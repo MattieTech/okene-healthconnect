@@ -2,10 +2,13 @@ import {
   Activity,
   ArrowRight,
   Baby,
+  BarChart3,
+  BookOpen,
   Building2,
   CalendarClock,
   CheckCircle2,
   FlaskConical,
+  Home,
   KeyRound,
   Microscope,
   Pill,
@@ -16,14 +19,17 @@ import {
   Syringe,
   UserCog,
   Users,
+  Wifi,
 } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace/workspace-header";
 import { ButtonLink } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import {
+  ANALYTICS_ROLES,
   APPOINTMENT_STAFF_ROLES,
   CHILD_HEALTH_ROLES,
   CLINICAL_CARE_ROLES,
+  COMMUNITY_ROLES,
   DISEASE_REGISTER_ROLES,
   LAB_ROLES,
   PATIENT_REGISTRY_ROLES,
@@ -62,6 +68,8 @@ export async function RoleWorkspaceShell({
   const canOpenPharmacy = (PHARMACY_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenLab = (LAB_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenReferrals = (REFERRAL_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenCommunity = (COMMUNITY_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenAnalytics = (ANALYTICS_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
 
   return (
@@ -147,6 +155,24 @@ export async function RoleWorkspaceShell({
               {canOpenReferrals && (
                 <ButtonLink href={routes.referrals} variant="secondary" size="md">
                   <Send /> Referrals
+                </ButtonLink>
+              )}
+              {canOpenCommunity && (
+                <ButtonLink href={routes.community} variant="secondary" size="md">
+                  <Home /> Community Health
+                </ButtonLink>
+              )}
+              <ButtonLink href={routes.education} variant="secondary" size="md">
+                <BookOpen /> Education &amp; Feedback
+              </ButtonLink>
+              {profile.role !== "patient" && (
+                <ButtonLink href={routes.offlineSync} variant="secondary" size="md">
+                  <Wifi /> Offline Sync
+                </ButtonLink>
+              )}
+              {canOpenAnalytics && (
+                <ButtonLink href={routes.analytics} variant="secondary" size="md">
+                  <BarChart3 /> Analytics &amp; AI
                 </ButtonLink>
               )}
               {canOpenDiseases && (

@@ -245,3 +245,44 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self) -> str:
         ident = self.email or self.phone or str(self.id)
         return f"{self.full_name} ({self.role} · {ident})"
+
+
+class OfflineDevice(models.Model):
+    """Registered PWA/tablet device with remote revocation support for offline clinical sync."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="offline_devices")
+    facility = models.ForeignKey(
+        "facilities.Facility", null=True, blank=True, on_delete=models.SET_NULL, related_name="offline_devices"
+    )
+    device_id = models.CharField(max_length=128, db_index=True)
+    device_label = models.CharField(max_length=120)
+    is_revoked = models.BooleanField(default=False, db_index=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="revoked_offline_devices"
+    )
+    last_sync_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "offline_devices"
+        unique_together = [("user", "device_id")]
+        ordering = ["-created_at"]
+
+
+class OfflineSyncRecord(models.Model):
+    """Idempotent server ledger of offline-captured records synced from field PWA devices."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    client_record_id = models.CharField(max_length=128, unique=True)
+    device = models.ForeignKey(OfflineDevice, on_delete=models.CASCADE, related_name="synced_records")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="offline_sync_records")
+    record_type = models.CharField(max_length=48)
+    payload_summary = models.JSONField(default=dict)
+    client_captured_at = models.DateTimeField()
+    server_updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "offline_sync_records"
+        ordering = ["-server_updated_at"]

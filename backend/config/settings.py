@@ -115,8 +115,12 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 # HOD Section 8.1: Argon2id primary password hashing algorithm
+import sys as _sys
+
 PASSWORD_HASHERS = [
-    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "config.hashers.TestArgon2PasswordHasher"
+    if "test" in _sys.argv
+    else "django.contrib.auth.hashers.Argon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 

@@ -27,8 +27,11 @@ urlpatterns = [
     path("api/v1/pharmacy/", include("pharmacy.urls")),
     path("api/v1/laboratory/", include("laboratory.urls")),
     path("api/v1/referrals/", include("referrals.urls")),
+    path("api/v1/community/", include("community_health.urls")),
+    path("api/v1/notifications/", include("notifications.urls")),
     path("api/v1/audit/", include("audit.urls")),
     path("api/v1/analytics/", include("analytics.urls")),
+    path("api/v1/recommendations/", include("recommendations.urls")),
     # Documented OpenAPI 3.0 Schema & Swagger UI (HOD Section 3.1, page 7)
     path("api/schema/", SpectacularAPIView.as_view(), name="openapi-schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="openapi-schema"), name="swagger-ui"),

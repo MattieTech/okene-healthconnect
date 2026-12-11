@@ -149,6 +149,27 @@ export const REFERRAL_ROLES: readonly UserRole[] = [
   "system_admin",
 ] as const;
 
+export const COMMUNITY_ROLES: readonly UserRole[] = [
+  "chw",
+  "nurse_midwife",
+  "clinician",
+  "records_officer",
+  "phc_admin",
+  "lga_supervisor",
+  "system_admin",
+] as const;
+
+export const ANALYTICS_ROLES: readonly UserRole[] = [
+  "clinician",
+  "nurse_midwife",
+  "chw",
+  "pharmacist",
+  "records_officer",
+  "phc_admin",
+  "lga_supervisor",
+  "system_admin",
+] as const;
+
 /**
  * Authoritative mapping of protected URL prefixes to server-verified HOD roles.
  */
@@ -161,6 +182,10 @@ export const PROTECTED_ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/pharmacy", allowedRoles: PHARMACY_ROLES, loginPath: routes.staffLogin },
   { prefix: "/laboratory", allowedRoles: LAB_ROLES, loginPath: routes.staffLogin },
   { prefix: "/referrals", allowedRoles: REFERRAL_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/community", allowedRoles: COMMUNITY_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/education", allowedRoles: USER_ROLES, loginPath: routes.login },
+  { prefix: "/offline-sync", allowedRoles: STAFF_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/analytics", allowedRoles: ANALYTICS_ROLES, loginPath: routes.staffLogin },
   { prefix: "/disease-management", allowedRoles: DISEASE_REGISTER_ROLES, loginPath: routes.staffLogin },
   { prefix: "/patient", allowedRoles: ["patient"], loginPath: routes.login },
   { prefix: "/doctor", allowedRoles: ["clinician"], loginPath: routes.staffLogin },

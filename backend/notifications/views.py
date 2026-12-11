@@ -1,0 +1,211 @@
+from django.db.models import Avg, Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from audit.services import record_audit_event
+from facilities.models import Facility
+from notifications.models import HealthEducationArticle, Notification, PatientFeedback
+from notifications.serializers import (
+    HealthEducationArticleSerializer,
+    HealthEducationCreateSerializer,
+    NotificationReadSerializer,
+    NotificationSendSerializer,
+    PatientFeedbackCreateSerializer,
+    PatientFeedbackReadSerializer,
+)
+from patients.models import Patient
+
+EDUCATION_AUTHOR_ROLES = {"chw", "nurse_midwife", "clinician", "phc_admin", "system_admin"}
+NOTIFICATION_SEND_ROLES = {"chw", "nurse_midwife", "clinician", "records_officer", "pharmacist", "phc_admin"}
+FEEDBACK_REPORT_ROLES = {"phc_admin", "lga_supervisor", "system_admin", "records_officer"}
+
+
+class HealthEducationListAndCreateView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated()]
+
+    def get(self, request):
+        qs = HealthEducationArticle.objects.filter(is_published=True)
+        category = request.query_params.get("category", "").strip()
+        if category:
+            qs = qs.filter(category=category)
+        return Response(
+            {
+                "count": qs.count(),
+                "results": HealthEducationArticleSerializer(qs, many=True).data,
+            }
+        )
+
+    def post(self, request):
+        if request.user.role not in EDUCATION_AUTHOR_ROLES:
+            return Response({"detail": "Only clinical/PHC staff can publish education articles."}, status=status.HTTP_403_FORBIDDEN)
+
+        ser = HealthEducationCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+
+        # Enforce HOD Section 4.10: Ebira translation requires explicit validator name
+        validated = bool(d["ebira_translation_validated"] and d["validated_by"].strip() and d["body_ebira"].strip())
+
+        article = HealthEducationArticle.objects.create(
+            slug=d["slug"],
+            category=d["category"],
+            title_en=d["title_en"],
+            summary_en=d["summary_en"],
+            body_en=d["body_en"],
+            title_ebira=d["title_ebira"],
+            summary_ebira=d["summary_ebira"],
+            body_ebira=d["body_ebira"],
+            ebira_translation_validated=validated,
+            validated_by=d["validated_by"] if validated else "",
+            is_published=True,
+        )
+        return Response(HealthEducationArticleSerializer(article).data, status=status.HTTP_201_CREATED)
+
+
+class NotificationInboxView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        if user.role == "patient":
+            qs = Notification.objects.filter(
+                Q(recipient_user=user) | Q(patient__portal_user=user)
+            ).select_related("patient")
+        elif user.role in {"lga_supervisor", "system_admin"}:
+            qs = Notification.objects.all().select_related("patient")
+        else:
+            qs = Notification.objects.filter(
+                Q(recipient_user=user) | Q(patient__primary_facility_id=user.facility_id)
+            ).select_related("patient")
+
+        return Response(
+            {
+                "unread_count": qs.exclude(delivery_status="read").count(),
+                "results": NotificationReadSerializer(qs[:50], many=True).data,
+            }
+        )
+
+
+class NotificationSendView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        if request.user.role not in NOTIFICATION_SEND_ROLES or not request.user.facility_id:
+            return Response({"detail": "Role cannot dispatch patient notifications."}, status=status.HTTP_403_FORBIDDEN)
+
+        ser = NotificationSendSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+
+        patient = get_object_or_404(Patient, id=d["patient_id"], primary_facility_id=request.user.facility_id)
+        notif = Notification.objects.create(
+            patient=patient,
+            recipient_user=patient.portal_user,
+            channel=d["channel"],
+            language=d["language"],
+            notification_type=d["notification_type"],
+            subject=d["subject"] or "Okene HealthConnect Reminder",
+            message=d["message"],
+            delivery_status="sent",
+            sent_at=timezone.now(),
+        )
+
+        record_audit_event(
+            actor=request.user,
+            action="NOTIFICATION_DISPATCHED",
+            entity_type="Notification",
+            entity_id=str(notif.id),
+            request=request,
+            details={"channel": notif.channel, "language": notif.language, "patient_number": patient.patient_number},
+        )
+        return Response(NotificationReadSerializer(notif).data, status=status.HTTP_201_CREATED)
+
+
+class NotificationMarkReadView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        notif = get_object_or_404(Notification, id=pk)
+        user = request.user
+        allowed = (
+            notif.recipient_user_id == user.id
+            or (notif.patient_id and notif.patient.portal_user_id == user.id)
+            or (user.facility_id and notif.patient_id and notif.patient.primary_facility_id == user.facility_id)
+        )
+        if not allowed:
+            return Response({"detail": "Cannot modify this notification."}, status=status.HTTP_403_FORBIDDEN)
+
+        notif.delivery_status = "read"
+        notif.save(update_fields=["delivery_status"])
+        return Response(NotificationReadSerializer(notif).data)
+
+
+class PatientFeedbackListAndCreateView(APIView):
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated()]
+
+    def get(self, request):
+        if request.user.role not in FEEDBACK_REPORT_ROLES:
+            return Response({"detail": "Role cannot view facility feedback reports."}, status=status.HTTP_403_FORBIDDEN)
+
+        if request.user.role in {"lga_supervisor", "system_admin"}:
+            qs = PatientFeedback.objects.select_related("facility").all()
+        else:
+            if not request.user.facility_id:
+                return Response({"detail": "Facility assignment required."}, status=status.HTTP_403_FORBIDDEN)
+            qs = PatientFeedback.objects.filter(facility_id=request.user.facility_id).select_related("facility")
+
+        agg = qs.aggregate(
+            avg_waiting=Avg("waiting_time_rating"),
+            avg_staff=Avg("staff_responsiveness_rating"),
+            avg_medicine=Avg("medicine_availability_rating"),
+            avg_cleanliness=Avg("cleanliness_rating"),
+            avg_accessibility=Avg("accessibility_rating"),
+            avg_overall=Avg("overall_rating"),
+        )
+        return Response(
+            {
+                "total_responses": qs.count(),
+                "averages": {
+                    "waiting_time": round(agg["avg_waiting"] or 0, 2),
+                    "staff_responsiveness": round(agg["avg_staff"] or 0, 2),
+                    "medicine_availability": round(agg["avg_medicine"] or 0, 2),
+                    "cleanliness": round(agg["avg_cleanliness"] or 0, 2),
+                    "accessibility": round(agg["avg_accessibility"] or 0, 2),
+                    "overall": round(agg["avg_overall"] or 0, 2),
+                },
+                "results": PatientFeedbackReadSerializer(qs[:40], many=True).data,
+            }
+        )
+
+    def post(self, request):
+        ser = PatientFeedbackCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+
+        facility = get_object_or_404(Facility, id=d["facility_id"], is_active=True)
+        patient = None
+        if not d["is_anonymous"] and request.user.is_authenticated and request.user.role == "patient":
+            patient = Patient.objects.filter(portal_user=request.user).first()
+
+        entry = PatientFeedback.objects.create(
+            facility=facility,
+            patient=patient,
+            is_anonymous=d["is_anonymous"] or (patient is None),
+            waiting_time_rating=d["waiting_time_rating"],
+            staff_responsiveness_rating=d["staff_responsiveness_rating"],
+            medicine_availability_rating=d["medicine_availability_rating"],
+            cleanliness_rating=d["cleanliness_rating"],
+            accessibility_rating=d["accessibility_rating"],
+            overall_rating=d["overall_rating"],
+            comments=d["comments"],
+        )
+        return Response(PatientFeedbackReadSerializer(entry).data, status=status.HTTP_201_CREATED)

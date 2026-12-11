@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { Activity, Baby, CalendarClock, FileText, LayoutDashboard, LogOut, Microscope, Pill, Send, Stethoscope, Syringe, Users } from "lucide-react";
+import { Activity, Baby, BarChart3, BookOpen, CalendarClock, FileText, Home, LayoutDashboard, LogOut, Microscope, Pill, Send, Stethoscope, Syringe, Users, Wifi } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { InactivityGuard } from "@/components/auth/inactivity-guard";
 import { routes } from "@/config/site";
 import { signOutAction } from "@/lib/auth/actions";
 import {
+  ANALYTICS_ROLES,
   APPOINTMENT_STAFF_ROLES,
   CHILD_HEALTH_ROLES,
   CLINICAL_CARE_ROLES,
+  COMMUNITY_ROLES,
   DISEASE_REGISTER_ROLES,
   getDashboardForRole,
   LAB_ROLES,
@@ -30,6 +32,10 @@ type NavKey =
   | "pharmacy"
   | "laboratory"
   | "referrals"
+  | "community"
+  | "education"
+  | "offline_sync"
+  | "analytics"
   | "disease_management"
   | "patient_records"
   | "patient_appointments";
@@ -48,6 +54,8 @@ export function WorkspaceHeader({
   const canAccessPharmacy = (PHARMACY_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessLab = (LAB_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessReferrals = (REFERRAL_ROLES as readonly UserRole[]).includes(profile.role);
+  const canAccessCommunity = (COMMUNITY_ROLES as readonly UserRole[]).includes(profile.role);
+  const canAccessAnalytics = (ANALYTICS_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
   const dashboardHref = getDashboardForRole(profile.role);
 
@@ -175,6 +183,56 @@ export function WorkspaceHeader({
               >
                 <Send className="size-4" aria-hidden="true" />
                 <span>Referrals</span>
+              </Link>
+            )}
+
+            {canAccessCommunity && (
+              <Link
+                href={routes.community}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
+                  activeNav === "community" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
+                )}
+              >
+                <Home className="size-4" aria-hidden="true" />
+                <span>Community</span>
+              </Link>
+            )}
+
+            <Link
+              href={routes.education}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
+                activeNav === "education" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
+              )}
+            >
+              <BookOpen className="size-4" aria-hidden="true" />
+              <span>Education</span>
+            </Link>
+
+            {profile.role !== "patient" && (
+              <Link
+                href={routes.offlineSync}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
+                  activeNav === "offline_sync" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
+                )}
+              >
+                <Wifi className="size-4" aria-hidden="true" />
+                <span>Offline</span>
+              </Link>
+            )}
+
+            {canAccessAnalytics && (
+              <Link
+                href={routes.analytics}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
+                  activeNav === "analytics" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
+                )}
+              >
+                <BarChart3 className="size-4" aria-hidden="true" />
+                <span>Analytics</span>
               </Link>
             )}
 

@@ -64,6 +64,10 @@ export const routes = {
   pharmacy: "/pharmacy",
   laboratory: "/laboratory",
   referrals: "/referrals",
+  community: "/community",
+  education: "/education",
+  offlineSync: "/offline-sync",
+  analytics: "/analytics",
   waitingRoom: "/waiting-room",
 } as const;
 

@@ -1,0 +1,483 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useState } from "react";
+import {
+  Activity,
+  BarChart3,
+  BrainCircuit,
+  CheckCircle2,
+  Download,
+  Play,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
+import {
+  evaluateRulesAction,
+  INITIAL_ANALYTICS_STATE,
+  reviewAlertAction,
+  updateRuleConfigAction,
+} from "@/lib/analytics/actions";
+import type {
+  MlReadinessResponse,
+  OperationalReportResponse,
+  PreventiveAlertItem,
+  PreventiveAlertsResponse,
+  RecommendationRuleItem,
+} from "@/lib/analytics/types";
+
+type AnalyticsWorkspaceProps = {
+  rules: RecommendationRuleItem[];
+  alerts: PreventiveAlertsResponse | null;
+  mlReadiness: MlReadinessResponse | null;
+  report: OperationalReportResponse | null;
+  activePeriod: "daily" | "weekly" | "monthly" | "quarterly";
+  canConfigureRules: boolean;
+  canEvaluateOrReview: boolean;
+};
+
+function AlertReviewCard({
+  item,
+  canEvaluateOrReview,
+}: {
+  item: PreventiveAlertItem;
+  canEvaluateOrReview: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(reviewAlertAction, INITIAL_ANALYTICS_STATE);
+
+  return (
+    <article className="rounded-2xl border border-line bg-warm/60 p-4 text-xs">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                item.severity === "critical" || item.severity === "high"
+                  ? "bg-rose-100 text-rose-700"
+                  : "bg-blush text-berry"
+              }`}
+            >
+              {item.severity}
+            </span>
+            <h3 className="text-sm font-bold text-ink">{item.title}</h3>
+            <span className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[11px]">
+              {item.status_label}
+            </span>
+          </div>
+          <p className="mt-1 text-muted">
+            Rule: {item.rule_name} · Patient: {item.patient_name} ({item.patient_number})
+          </p>
+          <p className="mt-1.5 text-ink">
+            <span className="font-semibold">Evidence:</span> {item.trigger_evidence}
+          </p>
+          <p className="mt-1 text-berry">
+            <span className="font-semibold">Clinical Support Prompt:</span> {item.recommended_action}
+          </p>
+          {item.reviewed_by_name && (
+            <p className="mt-1 text-emerald-800">
+              Reviewed by {item.reviewed_by_name}
+              {item.review_notes ? ` — "${item.review_notes}"` : ""}
+            </p>
+          )}
+        </div>
+
+        {canEvaluateOrReview && item.status === "open" && (
+          <button
+            type="button"
+            onClick={() => setOpen((prev) => !prev)}
+            className="h-8 rounded-full border border-line bg-white px-3 text-xs font-semibold text-berry hover:bg-blush"
+          >
+            {open ? "Close" : "Review Alert"}
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <form action={action} className="mt-3 space-y-2 rounded-2xl border border-line bg-white p-3">
+          <input type="hidden" name="alert_id" value={item.id} />
+          {state.status !== "idle" && state.message && (
+            <p className="text-xs font-semibold text-berry">{state.message}</p>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <select name="status" defaultValue="reviewed_actioned" className="h-9 rounded-xl border border-line px-3">
+              <option value="reviewed_actioned">Reviewed &amp; Actioned</option>
+              <option value="assigned_followup">Assign CHW Follow-Up Task</option>
+              <option value="dismissed_clinician">Dismiss (Clinician Override)</option>
+            </select>
+            <input
+              name="review_notes"
+              placeholder="Clinician review notes..."
+              className="h-9 rounded-xl border border-line px-3"
+            />
+          </div>
+          <div className="flex justify-end">
+            <button type="submit" disabled={pending} className="h-8 rounded-full bg-berry px-4 font-bold text-white">
+              {pending ? "Saving..." : "Submit Review"}
+            </button>
+          </div>
+        </form>
+      )}
+    </article>
+  );
+}
+
+function RuleConfigRow({ rule }: { rule: RecommendationRuleItem }) {
+  const [state, action, pending] = useActionState(updateRuleConfigAction, INITIAL_ANALYTICS_STATE);
+  return (
+    <form action={action} className="rounded-2xl border border-line bg-warm/50 p-4 text-xs">
+      <input type="hidden" name="rule_code" value={rule.code} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span className="font-bold text-berry">{rule.code}</span> ·{" "}
+          <span className="font-bold text-ink">{rule.name}</span>
+          <p className="text-muted">
+            {rule.category_label} · Approved by: {rule.approved_by_role}
+          </p>
+        </div>
+        <label className="flex items-center gap-1.5 font-semibold text-ink">
+          <input type="checkbox" name="is_active" defaultChecked={rule.is_active} className="size-4 accent-berry" />
+          Active
+        </label>
+      </div>
+
+      {state.status !== "idle" && state.message && (
+        <p className={`mt-2 font-semibold ${state.status === "error" ? "text-rose-700" : "text-emerald-700"}`}>
+          {state.message}
+        </p>
+      )}
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <input
+          name="threshold_json"
+          defaultValue={JSON.stringify(rule.threshold_config)}
+          className="h-9 rounded-xl border border-line bg-white px-3 font-mono text-[11px]"
+        />
+        <input
+          name="approved_by_role"
+          defaultValue={rule.approved_by_role}
+          className="h-9 rounded-xl border border-line bg-white px-3 text-xs"
+        />
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-9 rounded-full border border-line bg-white px-4 font-bold text-berry hover:bg-blush"
+        >
+          {pending ? "Updating..." : "Save Threshold"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function AnalyticsWorkspace({
+  rules,
+  alerts,
+  mlReadiness,
+  report,
+  activePeriod,
+  canConfigureRules,
+  canEvaluateOrReview,
+}: AnalyticsWorkspaceProps) {
+  const [tab, setTab] = useState<"ai" | "stock" | "nhmis">("nhmis");
+  const [evalState, evalAction, evalPending] = useActionState(evaluateRulesAction, INITIAL_ANALYTICS_STATE);
+
+  function downloadCsvClient() {
+    if (!report) return;
+    const header = "NHMIS Code,Indicator,Period,Start Date,End Date,Value\n";
+    const rows = report.nhmis_rows
+      .map(
+        (r) =>
+          `"${r.code}","${r.indicator.replace(/"/g, '""')}","${report.period}","${report.start_date}","${report.end_date}",${r.value}`,
+      )
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `okene-nhmis-${report.period}-${report.end_date}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("nhmis")}
+          className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-bold ${
+            tab === "nhmis" ? "bg-berry text-white" : "border border-line bg-white text-ink hover:bg-soft"
+          }`}
+        >
+          <BarChart3 className="size-4" aria-hidden="true" />
+          <span>Operational KPIs &amp; NHMIS Reports</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("ai")}
+          className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-bold ${
+            tab === "ai" ? "bg-berry text-white" : "border border-line bg-white text-ink hover:bg-soft"
+          }`}
+        >
+          <BrainCircuit className="size-4" aria-hidden="true" />
+          <span>Preventive Recommendation Engine ({alerts?.open_count ?? 0} open)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("stock")}
+          className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-bold ${
+            tab === "stock" ? "bg-berry text-white" : "border border-line bg-white text-ink hover:bg-soft"
+          }`}
+        >
+          <Activity className="size-4" aria-hidden="true" />
+          <span>Predictive Stock-Out &amp; ML Gate</span>
+        </button>
+      </div>
+
+      {tab === "nhmis" && report && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-white p-5 shadow-xs">
+            <div>
+              <p className="text-xs font-semibold text-muted">
+                Reporting Scope: <span className="font-bold text-ink">{report.scope}</span> ({report.start_date} to{" "}
+                {report.end_date})
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {(["daily", "weekly", "monthly", "quarterly"] as const).map((p) => (
+                <Link
+                  key={p}
+                  href={`/analytics?period=${p}`}
+                  className={`inline-flex h-8 items-center rounded-full px-3 text-xs font-bold capitalize ${
+                    activePeriod === p ? "bg-berry text-white" : "bg-soft text-muted hover:text-berry"
+                  }`}
+                >
+                  {p}
+                </Link>
+              ))}
+              <button
+                type="button"
+                onClick={downloadCsvClient}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-xs font-bold text-berry hover:bg-blush"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>Export NHMIS CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-muted">Average Waiting Time</p>
+              <p className="mt-2 text-3xl font-extrabold text-berry">{report.summary.average_waiting_minutes} min</p>
+            </div>
+            <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-muted">Consultations Completed</p>
+              <p className="mt-2 text-3xl font-extrabold text-ink">{report.summary.consultations_count}</p>
+            </div>
+            <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-muted">NPI Vaccines Administered</p>
+              <p className="mt-2 text-3xl font-extrabold text-emerald-700">
+                {report.summary.immunisations_administered}
+              </p>
+            </div>
+            <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-muted">Low-Stock Medicine Batches</p>
+              <p className="mt-2 text-3xl font-extrabold text-rose-600">{report.summary.low_stock_batches}</p>
+            </div>
+          </div>
+
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+            <h2 className="text-base font-bold text-ink">NHMIS Summary Indicators ({report.period})</h2>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-line text-muted">
+                    <th className="py-2 pr-4 font-semibold">Code</th>
+                    <th className="py-2 pr-4 font-semibold">Indicator</th>
+                    <th className="py-2 font-semibold text-right">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.nhmis_rows.map((row) => (
+                    <tr key={row.code} className="border-b border-line/60 last:border-0">
+                      <td className="py-2.5 pr-4 font-mono font-bold text-berry">{row.code}</td>
+                      <td className="py-2.5 pr-4 text-ink">{row.indicator}</td>
+                      <td className="py-2.5 font-extrabold text-ink text-right">{row.value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {report.facility_breakdown.length > 0 && (
+            <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+              <h2 className="text-base font-bold text-ink">Okene LGA Multi-Facility Performance Breakdown</h2>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-line text-muted">
+                      <th className="py-2 pr-4 font-semibold">Facility</th>
+                      <th className="py-2 pr-4 font-semibold">Ward</th>
+                      <th className="py-2 pr-4 font-semibold text-right">Patients</th>
+                      <th className="py-2 pr-4 font-semibold text-right">Appointments</th>
+                      <th className="py-2 pr-4 font-semibold text-right">Consultations</th>
+                      <th className="py-2 font-semibold text-right">Low Stock</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.facility_breakdown.map((f) => (
+                      <tr key={f.facility_id} className="border-b border-line/60 last:border-0">
+                        <td className="py-2.5 pr-4 font-bold text-ink">{f.facility_name}</td>
+                        <td className="py-2.5 pr-4 text-muted">{f.ward}</td>
+                        <td className="py-2.5 pr-4 text-right font-semibold">{f.patients_count}</td>
+                        <td className="py-2.5 pr-4 text-right font-semibold">{f.appointments_period}</td>
+                        <td className="py-2.5 pr-4 text-right font-semibold">{f.consultations_period}</td>
+                        <td className="py-2.5 text-right font-bold text-rose-600">{f.low_stock_batches}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {tab === "ai" && (
+        <div className="space-y-6">
+          <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="mt-0.5 size-5 shrink-0 text-berry" aria-hidden="true" />
+                <div className="text-xs">
+                  <p className="font-bold text-ink">
+                    Clinician-Governed Preventive Recommendation Engine (Non-Diagnostic)
+                  </p>
+                  <p className="text-muted">
+                    Flags observable threshold triggers (ANC BP, Immunisation defaulters, HTN adherence, Missed visits,
+                    Drug stock) for human clinical review. Never autonomously diagnoses patients.
+                  </p>
+                </div>
+              </div>
+              {canEvaluateOrReview && !alerts?.deidentified_mode && (
+                <form action={evalAction}>
+                  <button
+                    type="submit"
+                    disabled={evalPending}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-berry px-4 text-xs font-bold text-white"
+                  >
+                    <Play className="size-3.5" aria-hidden="true" />
+                    <span>{evalPending ? "Evaluating..." : "Run Preventive Sweep"}</span>
+                  </button>
+                </form>
+              )}
+            </div>
+            {evalState.status !== "idle" && evalState.message && (
+              <p className="mt-3 text-xs font-semibold text-emerald-700">{evalState.message}</p>
+            )}
+          </div>
+
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+            <h2 className="text-base font-bold text-ink">
+              Preventive Alerts ({alerts?.open_count ?? 0} Open · {alerts?.reviewed_count ?? 0} Reviewed)
+            </h2>
+            {alerts?.deidentified_mode ? (
+              <p className="mt-3 text-xs text-muted">
+                LGA Supervisor de-identified view: aggregate open/reviewed counts displayed without patient PII.
+              </p>
+            ) : !alerts || alerts.results.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">No preventive alerts queued. Run a preventive sweep above.</p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {alerts.results.map((a) => (
+                  <AlertReviewCard key={a.id} item={a} canEvaluateOrReview={canEvaluateOrReview} />
+                ))}
+              </div>
+            )}
+          </section>
+
+          {canConfigureRules && (
+            <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="size-5 text-berry" aria-hidden="true" />
+                <h2 className="text-base font-bold text-ink">Configurable Clinical Threshold Rules</h2>
+              </div>
+              <div className="mt-4 space-y-3">
+                {rules.map((r) => (
+                  <RuleConfigRow key={r.code} rule={r} />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {tab === "stock" && mlReadiness && (
+        <div className="space-y-6">
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-ink">{mlReadiness.ml_gate.model_name}</h2>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+                  mlReadiness.ml_gate.ml_active
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-amber-50 text-amber-800"
+                }`}
+              >
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                {mlReadiness.ml_gate.mode === "scikit_learn_calibrated"
+                  ? "Scikit-learn Calibrated Active"
+                  : "Rule-Based Fallback Active"}
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-muted">{mlReadiness.ml_gate.governance_note}</p>
+            <p className="mt-2 text-xs font-semibold text-ink">
+              Labelled Cohort Size: {mlReadiness.ml_gate.labelled_samples_available} /{" "}
+              {mlReadiness.ml_gate.minimum_samples_required} minimum required samples
+            </p>
+          </section>
+
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+            <h2 className="text-base font-bold text-ink">
+              Predictive Drug Stock-Out Monitor (30-Day Rolling Consumption)
+            </h2>
+            {mlReadiness.predictive_stock_alerts.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">No essential medicines are projected to stock out within 14 days.</p>
+            ) : (
+              <div className="mt-4 space-y-2.5">
+                {mlReadiness.predictive_stock_alerts.map((s) => (
+                  <div
+                    key={`${s.drug_name}-${s.batch_number}`}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-warm/60 p-3.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-ink">
+                        {s.drug_name} <span className="font-normal text-muted">(Batch {s.batch_number})</span>
+                      </p>
+                      <p className="text-muted">
+                        {s.facility_name} · On hand: {s.quantity_on_hand} units · Daily velocity:{" "}
+                        {s.daily_consumption_rate} units/day
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                        s.risk_level === "critical" ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {s.estimated_days_to_stockout !== null
+                        ? `~${s.estimated_days_to_stockout} days left`
+                        : "Below reorder threshold"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
