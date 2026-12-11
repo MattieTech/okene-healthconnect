@@ -12,7 +12,7 @@ export default function SuperAdminDashboardPage() {
         role="system_admin"
         attemptedPath={routes.superAdminDashboard}
         loginRedirect={routes.staffLogin}
-        heading="System Governance, RBAC & Cryptographic Security Console"
+        heading="System Administration & Facility Oversight"
       />
     </Suspense>
   );

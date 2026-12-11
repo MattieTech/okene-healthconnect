@@ -429,8 +429,8 @@ export function AnalyticsWorkspace({
               >
                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
                 {mlReadiness.ml_gate.mode === "scikit_learn_calibrated"
-                  ? "Scikit-learn Calibrated Active"
-                  : "Rule-Based Fallback Active"}
+                  ? "Predictive Model Active"
+                  : "Clinical Rules Active"}
               </span>
             </div>
             <p className="mt-2 text-xs text-muted">{mlReadiness.ml_gate.governance_note}</p>

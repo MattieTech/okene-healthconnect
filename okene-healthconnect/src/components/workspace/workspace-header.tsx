@@ -16,7 +16,6 @@ import {
   PATIENT_REGISTRY_ROLES,
   PHARMACY_ROLES,
   REFERRAL_ROLES,
-  ROLE_LABELS,
   TELEHEALTH_ROLES,
   type UserRole,
 } from "@/lib/auth/roles";
@@ -66,15 +65,12 @@ export function WorkspaceHeader({
     <>
       <InactivityGuard />
       <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-md print:hidden">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-5 sm:px-8">
-          <div className="flex items-center gap-2.5">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5 sm:px-8">
+          <div className="flex shrink-0 items-center gap-2.5">
             <Logo />
-            <span className="hidden rounded-full border border-line bg-soft px-2.5 py-1 text-[0.7rem] font-bold text-berry xl:inline-flex">
-              {ROLE_LABELS[profile.role]}
-            </span>
           </div>
 
-          <nav aria-label="Workspace navigation" className="flex items-center gap-1">
+          <nav aria-label="Workspace navigation" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap py-1">
             <Link
               href={dashboardHref}
               className={cn(
@@ -294,16 +290,17 @@ export function WorkspaceHeader({
               </>
             )}
 
-            <form action={signOutAction}>
-              <button
-                type="submit"
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-soft hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <LogOut className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Sign out</span>
-              </button>
-            </form>
           </nav>
+
+          <form action={signOutAction} className="shrink-0">
+            <button
+              type="submit"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-soft hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <LogOut className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Sign out</span>
+            </button>
+          </form>
         </div>
       </header>
     </>

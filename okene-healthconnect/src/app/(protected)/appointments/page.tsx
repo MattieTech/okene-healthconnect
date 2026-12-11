@@ -47,7 +47,7 @@ async function StaffAppointmentsContent({ searchParams }: { searchParams: Search
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
               <CalendarClock className="size-3.5" aria-hidden="true" />
-              Module B · Smart Appointments &amp; Triage Queue
+              Appointments &amp; Waiting Queue
             </span>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
               {board?.facility?.name ?? profile.facilityName ?? "Okene PHC"} — Live Queue &amp; Bookings

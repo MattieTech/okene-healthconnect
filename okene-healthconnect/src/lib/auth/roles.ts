@@ -44,16 +44,16 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export const ROLE_RESPONSIBILITIES: Record<UserRole, string> = {
-  system_admin: "System configuration, multi-facility governance, staff account provisioning, and cryptographic audit verification.",
-  phc_admin: "Primary Healthcare Centre operations, facility service capacity, stock adjustment approvals, and NHMIS performance reports.",
-  clinician: "Outpatient consultations, clinical diagnoses, chronic disease management, prescriptions, lab orders, and electronic referrals.",
-  nurse_midwife: "Triage vitals, antenatal & maternal risk monitoring, postnatal care, family planning, child growth, and NPI immunisations.",
-  chw: "Okene ward household registration, community outreach sessions, health screenings, and immunisation/ANC defaulter follow-up tasks.",
-  pharmacist: "Essential drug & vaccine batch inventory, FEFO prescription dispensing, expiry tracking, and predictive low-stock alerts.",
-  lab_personnel: "Diagnostic laboratory test processing, specimen tracking, reference-range validation, and abnormal result alerts.",
-  records_officer: "Walk-in patient registration, OKN-PHC duplicate verification, digital QR patient card issuance, and smart queue check-in.",
-  patient: "Personal & dependent family longitudinal health summary, digital QR card, appointments, English/Ebira health education, and feedback.",
-  lga_supervisor: "Aggregated Okene LGA primary healthcare monitoring, essential medicine availability, immunisation coverage, and service evaluation.",
+  system_admin: "Manage Okene healthcare centres, staff accounts, clinical workflows, and activity logs.",
+  phc_admin: "Manage healthcare centre operations, service availability, stock approvals, and facility reports.",
+  clinician: "Conduct patient consultations, record diagnoses, manage chronic care, prescribe medicines, and issue referrals.",
+  nurse_midwife: "Record triage vitals, antenatal and postnatal care, family planning, child growth, and immunisations.",
+  chw: "Register households in Okene wards, log home visits, run community screenings, and follow up on missed care.",
+  pharmacist: "Manage medicine and vaccine stock, dispense prescriptions by earliest expiry, and monitor low-stock alerts.",
+  lab_personnel: "Process laboratory test requests, record diagnostic results, and flag abnormal findings for doctors.",
+  records_officer: "Register patients, verify existing records, issue QR health cards, and manage the waiting queue.",
+  patient: "View your health summary and QR card, book appointments, read health guides, and share clinic feedback.",
+  lga_supervisor: "Monitor Okene LGA healthcare performance, medicine availability, immunisation coverage, and service quality.",
 };
 
 export const ROLE_DASHBOARD_ROUTES: Record<UserRole, string> = {

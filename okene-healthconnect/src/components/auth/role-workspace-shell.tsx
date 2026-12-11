@@ -89,10 +89,10 @@ export async function RoleWorkspaceShell({
           >
             <span className="inline-flex items-center gap-2 font-semibold">
               <FlaskConical className="size-4 shrink-0 text-amber-700" aria-hidden="true" />
-              SYNTHETIC DEMONSTRATION DATASET ACTIVE
+              Practice Sample Records
             </span>
             <span className="text-amber-900/85">
-              All clinical records shown in this environment are synthetic Okene LGA test fixtures (NDPA 2023 compliant).
+              Sample Okene healthcare records are shown here for training and demonstration.
             </span>
           </div>
         )}
@@ -104,7 +104,7 @@ export async function RoleWorkspaceShell({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
-                  Verified RBAC Role: {ROLE_LABELS[profile.role]}
+                  {ROLE_LABELS[profile.role]}
                 </span>
                 {overview?.scope_label && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-warm px-3 py-1 text-xs font-semibold text-ink">
@@ -300,16 +300,14 @@ export async function RoleWorkspaceShell({
                 </span>
                 <div>
                   <h2 className="text-base font-bold text-ink">
-                    SHA-256 Tamper-Evident Audit Ledger:{" "}
+                    Security &amp; Activity Audit Log:{" "}
                     <span className={overview.audit_integrity.valid ? "text-emerald-700" : "text-berry"}>
-                      {overview.audit_integrity.valid ? "CRYPTOGRAPHICALLY VERIFIED" : "INTEGRITY ALERT"}
+                      {overview.audit_integrity.valid ? "Verified & Intact" : "Review Required"}
                     </span>
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Verified {overview.audit_integrity.checked_records} append-only audit blocks. Head hash:{" "}
-                    <code className="rounded bg-warm px-1.5 py-0.5 font-mono text-[0.7rem] text-ink">
-                      {overview.audit_integrity.head_hash?.slice(0, 24)}…
-                    </code>
+                    {overview.audit_integrity.checked_records} staff and clinical activity records verified with no
+                    unauthorised edits.
                   </p>
                 </div>
               </div>

@@ -29,14 +29,14 @@ async function OfflineSyncPageContent() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
             <Wifi className="size-3.5" aria-hidden="true" />
-            Slice 10 · Offline-First PWA &amp; Encrypted Sync
+            Offline Field Capture &amp; Sync
           </span>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Offline Field Capture, Encrypted Sync &amp; Device Revocation
+            Offline Field Capture, Sync &amp; Device Security
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Capture CHW and clinical observations offline in AES-GCM encrypted IndexedDB, resolve timestamp conflicts
-            on reconnection, and remotely revoke lost or stolen field tablets.
+            Record community visits and clinical observations securely without internet, sync when reconnected, and
+            revoke access for lost or stolen clinic tablets.
           </p>
         </div>
 

@@ -48,7 +48,7 @@ async function PatientRegistryWorkspace({ searchParams }: { searchParams: Search
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
             <Users className="size-3.5" aria-hidden="true" />
-            Module A · Centralised Patient Registry &amp; EHR
+            Patient Registry &amp; Health Records
           </span>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             Patient Registration, QR Lookup &amp; Health Records

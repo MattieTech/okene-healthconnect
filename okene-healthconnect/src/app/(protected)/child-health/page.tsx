@@ -37,7 +37,7 @@ async function ChildHealthPageContent() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
             <Syringe className="size-3.5" aria-hidden="true" />
-            Module D · Child Health, Nutrition &amp; NPI Immunisation
+            Child Health, Growth &amp; Immunisation
           </span>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             Child Healthcare &amp; Immunisation Defaulter Tracking

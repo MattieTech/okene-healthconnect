@@ -128,9 +128,9 @@ export function EhrRecordView({
       <section className="rounded-3xl border border-line bg-white p-6 shadow-soft print:hidden sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-ink">Demographics, Contacts &amp; NDPA 2023 Consents</h2>
+            <h2 className="text-lg font-bold text-ink">Patient Details, Contacts &amp; Consent</h2>
             <p className="text-xs text-muted">
-              All record updates are traceable in the append-only SHA-256 audit trail.
+              All record updates are recorded in the clinic activity log.
             </p>
           </div>
           {canEditDemographics && (
@@ -334,11 +334,10 @@ export function EhrRecordView({
             <Lock className="size-5" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-base font-bold text-ink">Clinical Notes &amp; Diagnoses Restricted by RBAC</h2>
+            <h2 className="text-base font-bold text-ink">Clinical Notes Restricted to Care Team</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              In compliance with the HOD Role-Based Access Control specification and the National Health Act 2014, your
-              role accesses patient demographics, QR identification, contacts, and queue schedules without exposing
-              confidential clinical consultations or diagnoses.
+              To protect patient privacy, clinical consultation notes and diagnoses are visible only to authorised
+              doctors and nurses. Your role can manage patient details, QR cards, contacts, and appointments.
             </p>
           </div>
         </section>

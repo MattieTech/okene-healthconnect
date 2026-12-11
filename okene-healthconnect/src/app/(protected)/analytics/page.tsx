@@ -58,7 +58,7 @@ async function AnalyticsPageContent({ searchParams }: AnalyticsPageProps) {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
             <BarChart3 className="size-3.5" aria-hidden="true" />
-            Stage 8 · Preventive AI, Predictive Stock-Out &amp; NHMIS Analytics
+            Clinical Alerts, Stock Forecasts &amp; Facility Reports
           </span>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             Operational Performance, NHMIS Reporting &amp; Preventive Decision Support

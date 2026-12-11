@@ -89,7 +89,7 @@ export function EducationWorkspace({
             <div className="flex items-center gap-2 text-xs text-muted">
               <Languages className="size-4 text-berry" aria-hidden="true" />
               <span>
-                Ebira translations are only displayed when clinically &amp; linguistically validated (HOD Section 4.10).
+                Ebira translations are shown only after review and approval by qualified local health educators.
               </span>
             </div>
             <div className="flex gap-1.5">
@@ -312,7 +312,7 @@ export function EducationWorkspace({
           <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
             <h2 className="text-base font-bold text-ink">Submit Patient Service Quality Feedback</h2>
             <p className="mt-1 text-xs text-muted">
-              Rate your PHC visit across the 6 HOD service-quality dimensions (1 = Poor, 5 = Excellent).
+              Rate your clinic visit across six service-quality areas (1 = Poor, 5 = Excellent).
             </p>
 
             <form action={fbAction} className="mt-4 space-y-4">

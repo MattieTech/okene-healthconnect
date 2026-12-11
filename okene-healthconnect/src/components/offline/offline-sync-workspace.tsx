@@ -89,7 +89,7 @@ export function OfflineSyncWorkspace({ userId, initialDevices }: OfflineSyncWork
     }
     await reloadVault(passphrase.trim());
     setUnlocked(true);
-    setStatusMsg({ kind: "ok", text: "AES-GCM 256-bit IndexedDB vault unlocked in memory." });
+    setStatusMsg({ kind: "ok", text: "Secure offline storage unlocked for this session." });
   }
 
   async function handleSaveOfflineCapture(e: React.FormEvent) {
@@ -112,7 +112,7 @@ export function OfflineSyncWorkspace({ userId, initialDevices }: OfflineSyncWork
     setVitalsOrFindings("");
     setNotes("");
     await reloadVault(passphrase.trim());
-    setStatusMsg({ kind: "ok", text: "Encrypted record saved locally to IndexedDB queue." });
+    setStatusMsg({ kind: "ok", text: "Record saved securely on this device for later sync." });
   }
 
   async function handleRegisterDevice() {
@@ -225,11 +225,11 @@ export function OfflineSyncWorkspace({ userId, initialDevices }: OfflineSyncWork
         <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
           <div className="flex items-center gap-2">
             <Lock className="size-5 text-berry" aria-hidden="true" />
-            <h2 className="text-base font-bold text-ink">Unlock Encrypted IndexedDB Vault</h2>
+            <h2 className="text-base font-bold text-ink">Unlock Secure Offline Storage</h2>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Offline clinical and CHW records are encrypted at rest with Web Crypto AES-GCM 256-bit before storage in
-            IndexedDB. Enter your local vault passphrase to capture or sync records.
+            Offline patient and community records are protected with a local device passphrase. Enter your passphrase
+            to record or sync visits.
           </p>
           <form onSubmit={handleUnlockVault} className="mt-4 flex flex-wrap gap-3">
             <input
@@ -252,7 +252,7 @@ export function OfflineSyncWorkspace({ userId, initialDevices }: OfflineSyncWork
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
-            <h2 className="text-base font-bold text-ink">Capture Offline Record (Encrypted IndexedDB)</h2>
+            <h2 className="text-base font-bold text-ink">Record Offline Visit</h2>
             {lockedCount > 0 && (
               <p className="mt-1 text-xs text-amber-800">
                 {lockedCount} stored record(s) were encrypted under a different passphrase and remain locked.
