@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/*
+ * Okene HealthConnect — brand tokens
+ * Pink is the defining brand colour, balanced with white and warm neutrals.
+ */
+:root {
+  --blush: #fce7ef;
+  --soft: #fff3f7;
+  --accent: #e83e78;
+  --berry: #a91f55;
+  --berry-dark: #8c1846;
+  --warm: #fffafc;
+  --ink: #292333;
+  --muted: #77717b;
+  --line: #f2dde6;
+}
+
+@theme inline {
+  --color-blush: var(--blush);
+  --color-soft: var(--soft);
+  --color-accent: var(--accent);
+  --color-berry: var(--berry);
+  --color-berry-dark: var(--berry-dark);
+  --color-warm: var(--warm);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-soft: 0 1px 2px rgb(41 35 51 / 0.04), 0 8px 24px -12px rgb(169 31 85 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(41 35 51 / 0.04), 0 24px 48px -24px rgb(169 31 85 / 0.22);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--warm);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+::selection {
+  background: var(--blush);
+  color: var(--berry);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,159 @@
+import { routes } from "@/config/site";
+
+/**
+ * All 10 official User Roles specified in Section 5 & Section 6 of the HOD Software Development Guide.
+ */
+export const USER_ROLES = [
+  "system_admin",
+  "phc_admin",
+  "clinician",
+  "nurse_midwife",
+  "chw",
+  "pharmacist",
+  "lab_personnel",
+  "records_officer",
+  "patient",
+  "lga_supervisor",
+] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const STAFF_ROLES: readonly UserRole[] = [
+  "system_admin",
+  "phc_admin",
+  "clinician",
+  "nurse_midwife",
+  "chw",
+  "pharmacist",
+  "lab_personnel",
+  "records_officer",
+  "lga_supervisor",
+] as const;
+
+export const ROLE_LABELS: Record<UserRole, string> = {
+  system_admin: "System Administrator",
+  phc_admin: "PHC Administrator",
+  clinician: "Medical Officer / Clinician",
+  nurse_midwife: "Nurse / Midwife",
+  chw: "Community Health Worker",
+  pharmacist: "Pharmacist / Drug Dispenser",
+  lab_personnel: "Laboratory Personnel",
+  records_officer: "Medical Records Officer",
+  patient: "Patient / Caregiver",
+  lga_supervisor: "LGA Health Supervisor",
+};
+
+export const ROLE_RESPONSIBILITIES: Record<UserRole, string> = {
+  system_admin: "System configuration, multi-facility governance, staff account provisioning, and cryptographic audit verification.",
+  phc_admin: "Primary Healthcare Centre operations, facility service capacity, stock adjustment approvals, and NHMIS performance reports.",
+  clinician: "Outpatient consultations, clinical diagnoses, chronic disease management, prescriptions, lab orders, and electronic referrals.",
+  nurse_midwife: "Triage vitals, antenatal & maternal risk monitoring, postnatal care, family planning, child growth, and NPI immunisations.",
+  chw: "Okene ward household registration, community outreach sessions, health screenings, and immunisation/ANC defaulter follow-up tasks.",
+  pharmacist: "Essential drug & vaccine batch inventory, FEFO prescription dispensing, expiry tracking, and predictive low-stock alerts.",
+  lab_personnel: "Diagnostic laboratory test processing, specimen tracking, reference-range validation, and abnormal result alerts.",
+  records_officer: "Walk-in patient registration, OKN-PHC duplicate verification, digital QR patient card issuance, and smart queue check-in.",
+  patient: "Personal & dependent family longitudinal health summary, digital QR card, appointments, English/Ebira health education, and feedback.",
+  lga_supervisor: "Aggregated Okene LGA primary healthcare monitoring, essential medicine availability, immunisation coverage, and service evaluation.",
+};
+
+export const ROLE_DASHBOARD_ROUTES: Record<UserRole, string> = {
+  system_admin: routes.superAdminDashboard,
+  phc_admin: routes.adminDashboard,
+  clinician: routes.doctorDashboard,
+  nurse_midwife: routes.nurseDashboard,
+  chw: routes.chwDashboard,
+  pharmacist: routes.pharmacistDashboard,
+  lab_personnel: routes.labDashboard,
+  records_officer: routes.recordsDashboard,
+  patient: routes.patientDashboard,
+  lga_supervisor: routes.supervisorDashboard,
+};
+
+export function isUserRole(value: unknown): value is UserRole {
+  return typeof value === "string" && (USER_ROLES as readonly string[]).includes(value);
+}
+
+export function isStaffRole(role: UserRole): boolean {
+  return (STAFF_ROLES as readonly UserRole[]).includes(role);
+}
+
+export function getDashboardForRole(role: UserRole): string {
+  return ROLE_DASHBOARD_ROUTES[role];
+}
+
+type RouteRule = {
+  prefix: string;
+  allowedRoles: readonly UserRole[];
+  loginPath: string;
+};
+
+export const PATIENT_REGISTRY_ROLES: readonly UserRole[] = [
+  "records_officer",
+  "nurse_midwife",
+  "clinician",
+  "pharmacist",
+  "lab_personnel",
+  "chw",
+  "phc_admin",
+] as const;
+
+export const APPOINTMENT_STAFF_ROLES: readonly UserRole[] = [
+  "records_officer",
+  "nurse_midwife",
+  "clinician",
+  "phc_admin",
+] as const;
+
+/**
+ * Authoritative mapping of protected URL prefixes to server-verified HOD roles.
+ */
+export const PROTECTED_ROUTE_RULES: readonly RouteRule[] = [
+  { prefix: "/patients", allowedRoles: PATIENT_REGISTRY_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/appointments", allowedRoles: APPOINTMENT_STAFF_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/patient", allowedRoles: ["patient"], loginPath: routes.login },
+  { prefix: "/doctor", allowedRoles: ["clinician"], loginPath: routes.staffLogin },
+  { prefix: "/nurse", allowedRoles: ["nurse_midwife"], loginPath: routes.staffLogin },
+  { prefix: "/chw", allowedRoles: ["chw"], loginPath: routes.staffLogin },
+  { prefix: "/pharmacist", allowedRoles: ["pharmacist"], loginPath: routes.staffLogin },
+  { prefix: "/lab", allowedRoles: ["lab_personnel"], loginPath: routes.staffLogin },
+  { prefix: "/records", allowedRoles: ["records_officer"], loginPath: routes.staffLogin },
+  { prefix: "/admin", allowedRoles: ["phc_admin"], loginPath: routes.staffLogin },
+  { prefix: "/supervisor", allowedRoles: ["lga_supervisor"], loginPath: routes.staffLogin },
+  { prefix: "/super-admin", allowedRoles: ["system_admin"], loginPath: routes.staffLogin },
+  { prefix: "/staff/dashboard", allowedRoles: STAFF_ROLES, loginPath: routes.staffLogin },
+] as const;
+
+export function findProtectedRouteRule(pathname: string): RouteRule | null {
+  if (pathname === routes.staffLogin || pathname.startsWith(`${routes.staffLogin}/`)) {
+    return null;
+  }
+  for (const rule of PROTECTED_ROUTE_RULES) {
+    if (pathname === rule.prefix || pathname.startsWith(`${rule.prefix}/`)) {
+      return rule;
+    }
+  }
+  return null;
+}
+
+export function resolvePostLoginDestination(
+  role: UserRole,
+  rawNext?: string | null,
+  onboardingNeeded = false,
+): string {
+  if (role === "patient" && onboardingNeeded) {
+    return routes.patientOnboarding;
+  }
+
+  if (typeof rawNext === "string") {
+    const trimmed = rawNext.trim();
+    if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
+      const pathname = trimmed.split("?")[0]?.split("#")[0] ?? trimmed;
+      const rule = findProtectedRouteRule(pathname);
+      if (rule && rule.allowedRoles.includes(role)) {
+        return trimmed;
+      }
+    }
+  }
+
+  return getDashboardForRole(role);
+}

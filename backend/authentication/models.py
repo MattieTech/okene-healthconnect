@@ -1,0 +1,247 @@
+import re
+import uuid
+from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.core.exceptions import ValidationError
+from django.db import models
+
+
+def normalize_nigerian_phone(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    compact = re.sub(r"[\s\-().]", "", raw.strip())
+    if not compact:
+        return None
+    if re.match(r"^0[789][01]\d{8}$", compact):
+        return f"+234{compact[1:]}"
+    if re.match(r"^234[789][01]\d{8}$", compact):
+        return f"+{compact}"
+    if re.match(r"^\+2340[789][01]\d{8}$", compact):
+        return f"+234{compact[5:]}"
+    if re.match(r"^\+[1-9]\d{7,14}$", compact):
+        return compact
+    return None
+
+
+class UserRole(models.TextChoices):
+    SYSTEM_ADMIN = "system_admin", "System Administrator"
+    PHC_ADMIN = "phc_admin", "PHC Administrator"
+    CLINICIAN = "clinician", "Medical Officer / Clinician"
+    NURSE_MIDWIFE = "nurse_midwife", "Nurse / Midwife"
+    CHW = "chw", "Community Health Worker"
+    PHARMACIST = "pharmacist", "Pharmacist / Drug Dispenser"
+    LAB_PERSONNEL = "lab_personnel", "Laboratory Personnel"
+    RECORDS_OFFICER = "records_officer", "Medical Records Officer"
+    PATIENT = "patient", "Patient / Caregiver"
+    LGA_SUPERVISOR = "lga_supervisor", "LGA Health Supervisor"
+
+
+STAFF_ROLE_VALUES: frozenset[str] = frozenset(
+    role for role in UserRole.values if role != UserRole.PATIENT
+)
+
+# Authoritative backend RBAC permission matrix (HOD Section 5 & Section 6)
+ROLE_PERMISSIONS: dict[str, list[str]] = {
+    UserRole.SYSTEM_ADMIN: [
+        "admin:users",
+        "admin:facilities",
+        "admin:rules",
+        "audit:read",
+        "analytics:facility",
+        "analytics:lga",
+    ],
+    UserRole.PHC_ADMIN: [
+        "admin:facility_staff",
+        "admin:facilities",
+        "audit:read",
+        "patients:read_demographics",
+        "appointments:manage",
+        "pharmacy:inventory",
+        "pharmacy:authorise_adjustment",
+        "feedback:read",
+        "analytics:facility",
+    ],
+    UserRole.CLINICIAN: [
+        "patients:register",
+        "patients:read_demographics",
+        "patients:read_clinical",
+        "patients:write_clinical",
+        "appointments:manage",
+        "consultations:write",
+        "maternal:read",
+        "maternal:write",
+        "child_immunisation:read",
+        "disease_management:write",
+        "prescriptions:write",
+        "lab:request",
+        "lab:read",
+        "referrals:write",
+        "recommendations:review",
+    ],
+    UserRole.NURSE_MIDWIFE: [
+        "patients:register",
+        "patients:read_demographics",
+        "patients:read_clinical",
+        "appointments:manage",
+        "vitals:write",
+        "maternal:read",
+        "maternal:write",
+        "child_immunisation:read",
+        "child_immunisation:write",
+        "referrals:read",
+        "recommendations:review",
+    ],
+    UserRole.CHW: [
+        "patients:read_demographics",
+        "community:read",
+        "community:write",
+        "child_immunisation:defaulters",
+        "followups:write",
+    ],
+    UserRole.PHARMACIST: [
+        "patients:read_demographics",
+        "prescriptions:read",
+        "pharmacy:dispense",
+        "pharmacy:inventory",
+    ],
+    UserRole.LAB_PERSONNEL: [
+        "patients:read_demographics",
+        "lab:read",
+        "lab:process",
+    ],
+    UserRole.RECORDS_OFFICER: [
+        "patients:register",
+        "patients:read_demographics",
+        "patients:issue_card",
+        "appointments:manage",
+    ],
+    UserRole.PATIENT: [
+        "portal:own_records",
+        "portal:book_appointment",
+        "portal:education",
+        "portal:feedback",
+    ],
+    UserRole.LGA_SUPERVISOR: [
+        "analytics:lga",
+        "analytics:facility",
+        "feedback:read",
+    ],
+}
+
+
+class UserManager(BaseUserManager):
+    def create_user(
+        self,
+        email: str | None = None,
+        phone: str | None = None,
+        password: str | None = None,
+        **extra_fields,
+    ):
+        clean_email = self.normalize_email(email).lower().strip() if email and email.strip() else None
+        clean_phone = normalize_nigerian_phone(phone) if phone and phone.strip() else None
+
+        if not clean_email and not clean_phone:
+            raise ValueError("A user account requires either a valid email address or Nigerian phone number.")
+
+        user = self.model(email=clean_email, phone=clean_phone, **extra_fields)
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email: str, password: str, **extra_fields):
+        extra_fields.setdefault("role", UserRole.SYSTEM_ADMIN)
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("first_name", "System")
+        extra_fields.setdefault("last_name", "Administrator")
+        return self.create_user(email=email, password=password, **extra_fields)
+
+
+class User(AbstractBaseUser, PermissionsMixin):
+    """
+    Unified authentication account supporting all 10 HOD roles, Argon2id password hashing,
+    email or Nigerian phone login, and facility/ward access boundaries.
+    """
+
+    GENDER_CHOICES = [
+        ("female", "Female"),
+        ("male", "Male"),
+        ("prefer_not_to_say", "Prefer not to say"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    email = models.EmailField(unique=True, null=True, blank=True)
+    phone = models.CharField(max_length=24, unique=True, null=True, blank=True)
+    first_name = models.CharField(max_length=80)
+    last_name = models.CharField(max_length=80)
+    role = models.CharField(
+        max_length=32,
+        choices=UserRole.choices,
+        default=UserRole.PATIENT,
+        db_index=True,
+    )
+    facility = models.ForeignKey(
+        "facilities.Facility",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="staff_members",
+    )
+    assigned_ward = models.CharField(max_length=80, blank=True, default="")
+    preferred_ward = models.CharField(max_length=80, blank=True, default="")
+    date_of_birth = models.DateField(null=True, blank=True)
+    gender = models.CharField(max_length=24, choices=GENDER_CHOICES, null=True, blank=True)
+    emergency_contact_name = models.CharField(max_length=120, blank=True, default="")
+    emergency_contact_phone = models.CharField(max_length=24, blank=True, default="")
+
+    can_access_sensitive_clinical = models.BooleanField(default=False)
+    mfa_enabled = models.BooleanField(default=False)
+    onboarding_completed = models.BooleanField(default=False)
+    failed_login_attempts = models.PositiveSmallIntegerField(default=0)
+
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = UserManager()
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["first_name", "last_name"]
+
+    class Meta:
+        db_table = "users"
+        ordering = ["first_name", "last_name"]
+
+    def clean(self):
+        super().clean()
+        if not self.email and not self.phone:
+            raise ValidationError("Either email or phone must be provided.")
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}".strip()
+
+    @property
+    def is_staff_role(self) -> bool:
+        return self.role in STAFF_ROLE_VALUES
+
+    @property
+    def permissions_list(self) -> list[str]:
+        base = list(ROLE_PERMISSIONS.get(self.role, []))
+        if self.can_access_sensitive_clinical and "patients:read_sensitive" not in base:
+            base.append("patients:read_sensitive")
+        return base
+
+    def has_role_permission(self, permission_code: str) -> bool:
+        if not self.is_active:
+            return False
+        if self.role == UserRole.SYSTEM_ADMIN and permission_code.startswith("admin:"):
+            return True
+        return permission_code in self.permissions_list
+
+    def __str__(self) -> str:
+        ident = self.email or self.phone or str(self.id)
+        return f"{self.full_name} ({self.role} · {ident})"

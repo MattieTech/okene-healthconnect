@@ -1,0 +1,32 @@
+# Python / Django Backend
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+backend/db.sqlite3
+backend/db.sqlite3-journal
+backend/.env
+backend/*.log
+
+# Next.js / Node Frontend
+okene-healthconnect/node_modules/
+okene-healthconnect/.next/
+okene-healthconnect/out/
+okene-healthconnect/build/
+okene-healthconnect/coverage/
+okene-healthconnect/*.tsbuildinfo
+okene-healthconnect/next-env.d.ts
+okene-healthconnect/.env*
+!okene-healthconnect/.env.example
+
+# General OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.pem
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*

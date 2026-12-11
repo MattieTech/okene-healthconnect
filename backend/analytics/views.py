@@ -1,0 +1,205 @@
+from django.db.models import F
+from django.utils import timezone
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from appointments.models import Appointment
+from audit.models import AuditLog
+from audit.services import verify_audit_chain
+from authentication.models import User, UserRole
+from community_health.models import CommunityOutreach, Household
+from consultations.models import Visit
+from facilities.models import Facility
+from immunisation.models import ImmunisationRecord
+from laboratory.models import LabRequest
+from maternal_health.models import ANCEpisode
+from patients.models import Patient
+from pharmacy.models import InventoryBatch, Prescription
+from recommendations.models import FollowUpTask, PreventiveAlert
+from referrals.models import Referral
+
+
+class WorkspaceOverviewAPIView(APIView):
+    """
+    GET /api/v1/analytics/workspace-overview/
+    Returns 100% live database-queried metrics scoped strictly to the authenticated user's
+    role and assigned Okene PHC facility (zero hardcoded statistics).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user: User = request.user
+        today = timezone.localdate()
+        facility = user.facility
+
+        def scope_by_facility(qs, field: str = "facility"):
+            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR):
+                return qs
+            if facility:
+                return qs.filter(**{f"{field}_id": facility.id})
+            return qs.none()
+
+        if user.role == UserRole.PATIENT:
+            patient = getattr(user, "patient_record", None)
+            if not patient:
+                return Response(
+                    {
+                        "role": user.role,
+                        "scope_label": "Personal Patient Portal",
+                        "patient_card": None,
+                        "metrics": [],
+                    }
+                )
+            upcoming_apts = Appointment.objects.filter(
+                patient=patient, status__in=["scheduled", "checked_in", "triaged"]
+            ).count()
+            visits_count = Visit.objects.filter(patient=patient).count()
+            active_prescriptions = Prescription.objects.filter(patient=patient).count()
+            immunisations_due = ImmunisationRecord.objects.filter(
+                patient=patient, status__in=["scheduled", "overdue"]
+            ).count()
+
+            return Response(
+                {
+                    "role": user.role,
+                    "scope_label": f"Primary PHC: {patient.primary_facility.name} ({patient.primary_facility.ward})",
+                    "is_synthetic_demo": patient.is_synthetic_demo,
+                    "patient_card": {
+                        "patient_number": patient.patient_number,
+                        "qr_token": str(patient.qr_token),
+                        "full_name": patient.full_name,
+                        "ward": patient.ward or patient.primary_facility.ward,
+                        "blood_group": patient.blood_group,
+                        "genotype": patient.genotype,
+                        "preferred_language": patient.preferred_language,
+                    },
+                    "metrics": [
+                        {"label": "Active Appointments", "value": upcoming_apts, "hint": "Scheduled or checked-in visits"},
+                        {"label": "Recorded PHC Visits", "value": visits_count, "hint": "Longitudinal clinical encounters"},
+                        {"label": "Prescriptions Logged", "value": active_prescriptions, "hint": "Electronic medication orders"},
+                        {"label": "Vaccines Scheduled / Due", "value": immunisations_due, "hint": "National NPI schedule items"},
+                    ],
+                }
+            )
+
+        scope_name = (
+            "All Participating Okene LGA Facilities"
+            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR)
+            else (f"{facility.name} ({facility.ward} Ward)" if facility else "Unassigned Facility")
+        )
+
+        patients_qs = (
+            Patient.objects.filter(is_active=True)
+            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR)
+            else (
+                Patient.objects.filter(is_active=True, primary_facility=facility)
+                if facility
+                else Patient.objects.none()
+            )
+        )
+
+        apts_today_qs = scope_by_facility(Appointment.objects.filter(scheduled_date=today))
+        waiting_queue_count = apts_today_qs.filter(status__in=["checked_in", "triaged"]).count()
+        active_anc_count = scope_by_facility(ANCEpisode.objects.filter(status="active")).count()
+        overdue_vaccines_count = (
+            ImmunisationRecord.objects.filter(status="overdue").count()
+            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR)
+            else ImmunisationRecord.objects.filter(
+                status="overdue", patient__primary_facility=facility
+            ).count()
+            if facility
+            else 0
+        )
+        pending_rx_count = scope_by_facility(
+            Prescription.objects.filter(status__in=["pending", "partially_dispensed"])
+        ).count()
+        low_stock_batches_count = scope_by_facility(
+            InventoryBatch.objects.filter(quantity_on_hand__lte=F("reorder_threshold"))
+        ).count()
+        pending_labs_count = scope_by_facility(
+            LabRequest.objects.filter(status__in=["requested", "sample_collected", "in_progress"])
+        ).count()
+        active_referrals_count = scope_by_facility(
+            Referral.objects.filter(status__in=["issued", "acknowledged"]), field="source_facility"
+        ).count()
+        open_alerts_count = scope_by_facility(PreventiveAlert.objects.filter(status="open")).count()
+        open_followups_count = scope_by_facility(
+            FollowUpTask.objects.filter(status__in=["pending", "in_progress"])
+        ).count()
+        households_count = scope_by_facility(Household.objects.all()).count()
+        outreaches_count = scope_by_facility(CommunityOutreach.objects.all()).count()
+
+        role_metrics_map = {
+            UserRole.SYSTEM_ADMIN: [
+                {"label": "Active Okene Facilities", "value": Facility.objects.filter(is_active=True).count(), "hint": "PHCs & Reference Hospital"},
+                {"label": "Authorised Staff & Supervisors", "value": User.objects.exclude(role=UserRole.PATIENT).filter(is_active=True).count(), "hint": "Across 9 non-patient RBAC roles"},
+                {"label": "Registered Patients (LGA)", "value": patients_qs.count(), "hint": "Unified OKN-PHC records"},
+                {"label": "Tamper-Evident Audit Events", "value": AuditLog.objects.count(), "hint": "SHA-256 hash-chained ledger"},
+            ],
+            UserRole.PHC_ADMIN: [
+                {"label": "Registered Facility Patients", "value": patients_qs.count(), "hint": "Primary facility registry"},
+                {"label": "Patients in Queue Today", "value": waiting_queue_count, "hint": "Checked-in & awaiting consultation"},
+                {"label": "Low-Stock Drug Batches", "value": low_stock_batches_count, "hint": "At or below reorder threshold"},
+                {"label": "Open Preventive Alerts", "value": open_alerts_count, "hint": "Rule-based follow-up flags"},
+            ],
+            UserRole.CLINICIAN: [
+                {"label": "Waiting Triage Queue", "value": waiting_queue_count, "hint": "Patients checked in today"},
+                {"label": "Open Preventive Risk Flags", "value": open_alerts_count, "hint": "Requires clinical review"},
+                {"label": "Pending Lab Requests", "value": pending_labs_count, "hint": "Awaiting diagnostic results"},
+                {"label": "Active Outbound Referrals", "value": active_referrals_count, "hint": "Issued to Reference Hospital"},
+            ],
+            UserRole.NURSE_MIDWIFE: [
+                {"label": "Active ANC Pregnancies", "value": active_anc_count, "hint": "Enrolled maternal episodes"},
+                {"label": "Overdue Child Vaccines", "value": overdue_vaccines_count, "hint": "NPI defaulter tracking flags"},
+                {"label": "Triage Queue Today", "value": waiting_queue_count, "hint": "Awaiting vitals or consultation"},
+                {"label": "Maternal & Child Alerts", "value": open_alerts_count, "hint": "Threshold-triggered reviews"},
+            ],
+            UserRole.CHW: [
+                {"label": "Registered Households", "value": households_count, "hint": f"Assigned ward: {user.assigned_ward or 'Okene'}"},
+                {"label": "Pending Follow-Up Tasks", "value": open_followups_count, "hint": "Defaulters & missed ANC visits"},
+                {"label": "Overdue Immunisations", "value": overdue_vaccines_count, "hint": "Children requiring home outreach"},
+                {"label": "Community Outreaches", "value": outreaches_count, "hint": "Scheduled & completed sessions"},
+            ],
+            UserRole.PHARMACIST: [
+                {"label": "Pending Prescriptions", "value": pending_rx_count, "hint": "Awaiting FEFO dispensing"},
+                {"label": "Low-Stock Batches", "value": low_stock_batches_count, "hint": "Reorder threshold alerts"},
+                {"label": "Active Facility Batches", "value": scope_by_facility(InventoryBatch.objects.all()).count(), "hint": "Tracked by batch & expiry"},
+                {"label": "Today's Appointments", "value": apts_today_qs.count(), "hint": "Expected facility demand"},
+            ],
+            UserRole.LAB_PERSONNEL: [
+                {"label": "Pending Lab Requests", "value": pending_labs_count, "hint": "Requested / sample collected"},
+                {"label": "Completed Facility Tests", "value": scope_by_facility(LabRequest.objects.filter(status="completed")).count(), "hint": "Verified diagnostic results"},
+                {"label": "External Lab Referrals", "value": scope_by_facility(LabRequest.objects.filter(status="referred_external")).count(), "hint": "Referred outside PHC capacity"},
+                {"label": "Patients in Clinic Today", "value": apts_today_qs.count(), "hint": "Active facility attendance"},
+            ],
+            UserRole.RECORDS_OFFICER: [
+                {"label": "Registered Facility Patients", "value": patients_qs.count(), "hint": "Issued OKN-PHC numbers"},
+                {"label": "Today's Bookings", "value": apts_today_qs.count(), "hint": "Scheduled & walk-in visits"},
+                {"label": "Checked-In Queue", "value": waiting_queue_count, "hint": "Active waiting room tokens"},
+                {"label": "Missed Appointments", "value": scope_by_facility(Appointment.objects.filter(status="missed")).count(), "hint": "Flagged for follow-up"},
+            ],
+            UserRole.LGA_SUPERVISOR: [
+                {"label": "Participating Facilities", "value": Facility.objects.filter(is_active=True, is_referral_destination=False).count(), "hint": "Okene LGA PHCs"},
+                {"label": "Total Registered Patients", "value": patients_qs.count(), "hint": "Aggregated LGA EHR count"},
+                {"label": "Active ANC Enrolments", "value": active_anc_count, "hint": "LGA maternal care coverage"},
+                {"label": "Low-Stock Alerts (LGA)", "value": low_stock_batches_count, "hint": "Essential drug monitoring"},
+            ],
+        }
+
+        audit_integrity = (
+            verify_audit_chain(limit=250)
+            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.PHC_ADMIN)
+            else None
+        )
+
+        return Response(
+            {
+                "role": user.role,
+                "scope_label": scope_name,
+                "has_synthetic_demo_data": Patient.objects.filter(is_synthetic_demo=True).exists(),
+                "metrics": role_metrics_map.get(user.role, []),
+                "audit_integrity": audit_integrity,
+            }
+        )
