@@ -143,11 +143,22 @@ STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # CORS & Cookie Security
-CORS_ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
-    if o.strip()
-]
+_raw_cors = os.getenv(
+    "CORS_ALLOWED_ORIGINS",
+    "http://localhost:3000,http://127.0.0.1:3000,https://okenehealthconnect.vercel.app",
+)
+CORS_ALLOWED_ORIGINS = list(
+    dict.fromkeys(
+        [o.strip() for o in _raw_cors.split(",") if o.strip()]
+        + ["https://okenehealthconnect.vercel.app"]
+    )
+)
+CSRF_TRUSTED_ORIGINS = list(
+    dict.fromkeys(
+        [o for o in CORS_ALLOWED_ORIGINS if o.startswith("https://")]
+        + ["https://okenehealthconnect.vercel.app", "https://okene-healthconnect-ojnh.vercel.app"]
+    )
+)
 CORS_ALLOW_CREDENTIALS = True
 
 # Inactivity & JWT Session Lifetimes (HOD Section 8.2)
