@@ -329,7 +329,7 @@ class PasswordRecoveryRequestView(APIView):
 
         record_audit_event(
             request=request,
-            user=user,
+            actor=user,
             action="AUTH_PASSWORD_RECOVERY_REQUESTED",
             entity_type="User",
             entity_id=str(user.id) if user else "",
@@ -405,7 +405,7 @@ class PasswordRecoveryVerifyOtpView(APIView):
 
         record_audit_event(
             request=request,
-            user=user,
+            actor=user,
             action="AUTH_PASSWORD_RECOVERY_COMPLETED",
             entity_type="User",
             entity_id=str(user.id),
