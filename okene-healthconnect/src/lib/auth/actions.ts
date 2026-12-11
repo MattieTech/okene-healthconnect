@@ -17,7 +17,7 @@ import {
 } from "@/lib/auth/validation";
 
 const BACKEND_OFFLINE_MESSAGE =
-  "The Okene HealthConnect Django API server is currently unreachable. Start the backend (`uv run python manage.py runserver 8000` inside `backend/`) and try again.";
+  "Unable to connect to the healthcare service right now. Please check your internet connection and try again.";
 
 function getString(formData: FormData, key: string): string {
   const value = formData.get(key);

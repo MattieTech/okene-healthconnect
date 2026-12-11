@@ -60,6 +60,8 @@ async function TelehealthPageContent({ searchParams }: TelehealthPageProps) {
           sessions={sessions}
           activeThread={activeThread}
           patients={patientDir.results}
+          currentUserName={`${profile.firstName} ${profile.lastName}`.trim() || profile.email || "User"}
+          currentUserRole={profile.role}
           isPatient={isPatient}
           canStartAsStaff={canStartAsStaff}
           canReply={canReply}

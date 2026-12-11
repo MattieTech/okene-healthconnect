@@ -83,7 +83,7 @@ export async function RoleWorkspaceShell({
     <div className="flex min-h-dvh flex-col bg-warm">
       <WorkspaceHeader profile={profile} activeNav="dashboard" />
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-5 py-8 sm:px-8 sm:py-10">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-5 py-6 sm:px-8 sm:py-7">
         {isSyntheticDemo && (
           <div
             role="status"
@@ -100,28 +100,36 @@ export async function RoleWorkspaceShell({
         )}
 
         <Reveal>
-          <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div className="max-w-2xl">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
-                  <ShieldCheck className="size-3.5" aria-hidden="true" />
-                  {ROLE_LABELS[profile.role]}
-                </span>
-                {overview?.scope_label && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-warm px-3 py-1 text-xs font-semibold text-ink">
-                    <Building2 className="size-3.5 text-accent" aria-hidden="true" />
-                    {overview.scope_label}
-                  </span>
-                )}
+          <section className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-4 max-w-2xl">
+              <div className="hidden shrink-0 sm:block">
+                <Icon3D
+                  name={profile.role === "patient" ? "qr-health-card" : "first-aid-stethoscope"}
+                  size="sm"
+                  interactive={false}
+                />
               </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3 py-0.5 text-[11px] font-bold text-berry">
+                    <ShieldCheck className="size-3.5" aria-hidden="true" />
+                    {ROLE_LABELS[profile.role]}
+                  </span>
+                  {overview?.scope_label && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-warm px-2.5 py-0.5 text-[11px] font-semibold text-ink">
+                      <Building2 className="size-3 text-accent" aria-hidden="true" />
+                      {overview.scope_label}
+                    </span>
+                  )}
+                </div>
 
-              <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{heading}</h1>
-              <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
-                Signed in{fullName ? ` as ${fullName}` : ""}
-                {profile.email ? ` (${profile.email})` : profile.phone ? ` (${profile.phone})` : ""}.{" "}
-                {ROLE_RESPONSIBILITIES[profile.role]}
-              </p>
+                <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">{heading}</h1>
+                <p className="mt-1 text-xs leading-relaxed text-muted sm:text-sm">
+                  {fullName ? `${fullName} · ` : ""}
+                  {ROLE_RESPONSIBILITIES[profile.role]}
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
@@ -164,18 +172,18 @@ export async function RoleWorkspaceShell({
           </div>
 
           {overview && overview.metrics.length > 0 && (
-            <StaggerGroup className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" stagger={0.055}>
+            <StaggerGroup className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4" stagger={0.055}>
               {overview.metrics.map((metric) => (
                 <StaggerItem
                   key={metric.label}
-                  className="rounded-2xl border border-line bg-warm p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-accent/35 hover:shadow-soft"
+                  className="rounded-2xl border border-line bg-warm p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-accent/35 hover:shadow-soft"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold tracking-wide text-muted uppercase">{metric.label}</p>
-                    <Activity className="size-4 text-accent" aria-hidden="true" />
+                    <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{metric.label}</p>
+                    <Activity className="size-3.5 text-accent" aria-hidden="true" />
                   </div>
-                  <p className="mt-2.5 text-3xl font-extrabold tracking-tight text-ink">{metric.value}</p>
-                  <p className="mt-1 text-xs text-muted">{metric.hint}</p>
+                  <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-ink tabular-nums">{metric.value}</p>
+                  <p className="mt-0.5 truncate text-[11px] text-muted">{metric.hint}</p>
                 </StaggerItem>
               ))}
             </StaggerGroup>
@@ -274,7 +282,7 @@ export async function RoleWorkspaceShell({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
                 show: canManageStaff,
@@ -396,7 +404,7 @@ export async function RoleWorkspaceShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="group flex items-start gap-3.5 rounded-2xl border border-line bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-soft"
+                    className="group flex items-start gap-3 rounded-2xl border border-line bg-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-soft"
                   >
                     <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-berry transition-colors group-hover:bg-berry group-hover:text-white">
                       <Icon className="size-5" aria-hidden="true" />

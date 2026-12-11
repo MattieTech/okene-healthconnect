@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { routes } from "@/config/site";
-import { ACCESS_TOKEN_COOKIE, getBackendApiBaseUrl } from "@/lib/api/config";
+import { ACCESS_TOKEN_COOKIE, getBackendApiBaseUrl, REFRESH_TOKEN_COOKIE } from "@/lib/api/config";
 import { getDashboardForRole, isUserRole, type UserRole } from "@/lib/auth/roles";
 
 export type UserProfileSummary = {
@@ -91,7 +91,26 @@ export async function fetchVerifiedProfileByToken(accessToken: string): Promise<
 export async function getCurrentAuthenticatedProfile(): Promise<UserProfileSummary | null> {
   const cookieStore = await cookies();
   const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE)?.value ?? "";
-  return fetchVerifiedProfileByToken(accessToken);
+  const profile = await fetchVerifiedProfileByToken(accessToken);
+  if (profile) return profile;
+
+  const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value ?? "";
+  if (!refreshToken) return null;
+
+  try {
+    const res = await fetch(`${getBackendApiBaseUrl()}/auth/refresh/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ refresh: refreshToken }),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { access?: string };
+    if (!data.access) return null;
+    return fetchVerifiedProfileByToken(data.access);
+  } catch {
+    return null;
+  }
 }
 
 export type WorkspaceOverviewData = {

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
+import { GlobalMobileTabBar } from "@/components/layout/global-mobile-tab-bar";
 import { PageTransition } from "@/components/motion/page-transition";
 import { ScrollProgressBar } from "@/components/motion/scroll-reveal";
 
@@ -14,7 +14,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
         <PageTransition className="flex flex-1 flex-col">{children}</PageTransition>
       </main>
       <SiteFooter />
-      <MobileTabBar />
+      <GlobalMobileTabBar />
     </div>
   );
 }
