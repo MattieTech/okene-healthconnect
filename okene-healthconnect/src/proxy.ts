@@ -122,6 +122,8 @@ export const config = {
     "/offline-sync",
     "/analytics/:path*",
     "/analytics",
+    "/telehealth/:path*",
+    "/telehealth",
     "/disease-management/:path*",
     "/disease-management",
     "/patient/:path*",

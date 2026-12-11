@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, Baby, BarChart3, BookOpen, CalendarClock, FileText, Home, LayoutDashboard, LogOut, Microscope, Pill, Send, Stethoscope, Syringe, Users, Wifi } from "lucide-react";
+import { Activity, Baby, BarChart3, BookOpen, CalendarClock, FileText, Home, LayoutDashboard, LogOut, Microscope, Pill, Send, Stethoscope, Syringe, Users, Video, Wifi } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { InactivityGuard } from "@/components/auth/inactivity-guard";
 import { routes } from "@/config/site";
@@ -17,6 +17,7 @@ import {
   PHARMACY_ROLES,
   REFERRAL_ROLES,
   ROLE_LABELS,
+  TELEHEALTH_ROLES,
   type UserRole,
 } from "@/lib/auth/roles";
 import type { UserProfileSummary } from "@/lib/auth/server";
@@ -36,6 +37,7 @@ type NavKey =
   | "education"
   | "offline_sync"
   | "analytics"
+  | "telehealth"
   | "disease_management"
   | "patient_records"
   | "patient_appointments";
@@ -56,6 +58,7 @@ export function WorkspaceHeader({
   const canAccessReferrals = (REFERRAL_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessCommunity = (COMMUNITY_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessAnalytics = (ANALYTICS_ROLES as readonly UserRole[]).includes(profile.role);
+  const canAccessTelehealth = (TELEHEALTH_ROLES as readonly UserRole[]).includes(profile.role);
   const canAccessDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
   const dashboardHref = getDashboardForRole(profile.role);
 
@@ -233,6 +236,19 @@ export function WorkspaceHeader({
               >
                 <BarChart3 className="size-4" aria-hidden="true" />
                 <span>Analytics</span>
+              </Link>
+            )}
+
+            {canAccessTelehealth && (
+              <Link
+                href={routes.telehealth}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3",
+                  activeNav === "telehealth" ? "bg-blush text-berry" : "text-muted hover:bg-soft hover:text-berry",
+                )}
+              >
+                <Video className="size-4" aria-hidden="true" />
+                <span>Telehealth</span>
               </Link>
             )}
 

@@ -2,6 +2,7 @@
 
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   ArrowRight,
@@ -12,6 +13,7 @@ import {
   Lock,
   type LucideIcon,
 } from "lucide-react";
+import { DURATION, EASE_CALM } from "@/components/motion/motion-config";
 import { cn } from "@/lib/utils";
 
 type FieldWrapperProps = {
@@ -35,6 +37,7 @@ export function FormField({
 }: FieldWrapperProps) {
   const errorId = error ? `${id}-error` : undefined;
   const hintId = hint ? `${id}-hint` : undefined;
+  const prefersReduced = useReducedMotion();
 
   return (
     <div className="space-y-1.5">
@@ -53,12 +56,22 @@ export function FormField({
           {hint}
         </p>
       )}
-      {error && (
-        <p id={errorId} role="alert" className="flex items-start gap-1.5 text-xs font-medium text-berry">
-          <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden="true" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{error}</span>
-        </p>
-      )}
+      <AnimatePresence initial={false}>
+        {error && (
+          <motion.p
+            id={errorId}
+            role="alert"
+            initial={prefersReduced ? false : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -2 }}
+            transition={{ duration: DURATION.fast, ease: EASE_CALM }}
+            className="flex items-start gap-1.5 text-xs font-medium text-berry"
+          >
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{error}</span>
+          </motion.p>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

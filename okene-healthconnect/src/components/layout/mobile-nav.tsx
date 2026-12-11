@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ButtonLink } from "@/components/ui/button";
+import { DURATION, EASE_CALM, SPRING_GENTLE } from "@/components/motion/motion-config";
 import { mainNav, routes } from "@/config/site";
-import { cn } from "@/lib/utils";
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const prefersReduced = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
@@ -35,50 +36,89 @@ export function MobileNav() {
         aria-controls={panelId}
         aria-label={open ? "Close menu" : "Open menu"}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex size-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-soft hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-soft hover:text-berry active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        {open ? <X className="size-5" /> : <Menu className="size-5" />}
+        <span className="relative flex size-5 flex-col items-center justify-center" aria-hidden="true">
+          <motion.span
+            className="absolute h-[2px] w-4.5 rounded-full bg-current"
+            animate={open ? { rotate: 45, y: 0 } : { rotate: 0, y: -5 }}
+            transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
+          />
+          <motion.span
+            className="absolute h-[2px] w-4.5 rounded-full bg-current"
+            animate={open ? { opacity: 0, scaleX: 0.4 } : { opacity: 1, scaleX: 1 }}
+            transition={prefersReduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_CALM }}
+          />
+          <motion.span
+            className="absolute h-[2px] w-4.5 rounded-full bg-current"
+            animate={open ? { rotate: -45, y: 0 } : { rotate: 0, y: 5 }}
+            transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
+          />
+        </span>
       </button>
 
-      {/* Backdrop */}
-      <div
-        aria-hidden="true"
-        onClick={close}
-        className={cn(
-          "fixed inset-x-0 top-0 bottom-0 -z-10 bg-ink/25 backdrop-blur-[2px] transition-opacity duration-200",
-          open ? "opacity-100" : "pointer-events-none opacity-0",
-        )}
-      />
+      <AnimatePresence>
+        {open && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              aria-hidden="true"
+              onClick={close}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReduced ? 0 : DURATION.fast, ease: EASE_CALM }}
+              className="fixed inset-x-0 top-0 bottom-0 -z-10 bg-ink/25 backdrop-blur-[2px]"
+            />
 
-      <div
-        id={panelId}
-        hidden={!open}
-        className="fixed inset-x-3 top-[5.25rem] rounded-2xl border border-line bg-white px-5 pt-2 pb-5 shadow-lift sm:inset-x-5"
-      >
-        <nav aria-label="Mobile">
-          <ul className="flex flex-col">
-            {mainNav.map((item) => (
-              <li key={item.label}>
-                <Link
-                  href={item.href}
-                  onClick={close}
-                  className="flex min-h-13 items-center border-b border-line/70 text-base font-medium text-ink hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <ButtonLink href={routes.login} variant="secondary" size="lg" onClick={close}>
-            Login
-          </ButtonLink>
-          <ButtonLink href={routes.register} size="lg" onClick={close}>
-            Get Started
-          </ButtonLink>
-        </div>
-      </div>
+            {/* Slide-in navigation panel */}
+            <motion.div
+              id={panelId}
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
+              transition={{ duration: prefersReduced ? 0 : 0.24, ease: EASE_CALM }}
+              className="fixed inset-x-3 top-[5.25rem] rounded-2xl border border-line bg-white px-5 pt-2 pb-5 shadow-lift sm:inset-x-5"
+            >
+              <nav aria-label="Mobile">
+                <ul className="flex flex-col">
+                  {mainNav.map((item, idx) => (
+                    <motion.li
+                      key={item.label}
+                      initial={prefersReduced ? false : { opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{
+                        duration: prefersReduced ? 0 : 0.22,
+                        delay: prefersReduced ? 0 : 0.04 + idx * 0.035,
+                        ease: EASE_CALM,
+                      }}
+                    >
+                      <Link
+                        href={item.href}
+                        onClick={close}
+                        className="flex min-h-13 items-center justify-between border-b border-line/70 text-base font-medium text-ink transition-colors hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <span>{item.label}</span>
+                        <span aria-hidden="true" className="text-xs text-muted/60">
+                          →
+                        </span>
+                      </Link>
+                    </motion.li>
+                  ))}
+                </ul>
+              </nav>
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <ButtonLink href={routes.login} variant="secondary" size="lg" onClick={close}>
+                  Login
+                </ButtonLink>
+                <ButtonLink href={routes.register} size="lg" onClick={close}>
+                  Get Started
+                </ButtonLink>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

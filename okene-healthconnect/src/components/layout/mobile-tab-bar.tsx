@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
 import { House, LayoutGrid, MapPin, PhoneCall, UserRound, type LucideIcon } from "lucide-react";
+import { SPRING_GENTLE } from "@/components/motion/motion-config";
 import { routes } from "@/config/site";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +18,7 @@ const tabs: Tab[] = [
   { label: "Profile", href: routes.login, icon: UserRound, match: ["/login", "/register", "/register/patient"] },
 ];
 
-/** App-style bottom navigation for phones and small tablets. */
+/** App-style bottom navigation for phones and small tablets with animated active indicator. */
 export function MobileTabBar() {
   const pathname = usePathname();
 
@@ -29,15 +31,23 @@ export function MobileTabBar() {
         {tabs.map(({ label, href, icon: Icon, match }) => {
           const active = match.includes(pathname);
           return (
-            <li key={label}>
+            <li key={label} className="relative">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset",
+                  "relative flex h-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset",
                   active ? "text-berry" : "text-muted hover:text-ink",
                 )}
               >
+                {active && (
+                  <motion.span
+                    layoutId="mobile-tab-indicator"
+                    transition={SPRING_GENTLE}
+                    aria-hidden="true"
+                    className="absolute top-0 h-[2.5px] w-8 rounded-full bg-accent"
+                  />
+                )}
                 <Icon className={cn("size-[1.375rem]", active && "fill-blush")} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
                 {label}
               </Link>

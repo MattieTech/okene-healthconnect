@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import { siteConfig } from "@/config/site";
 import { PwaServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
+import { MotionProvider } from "@/components/motion/motion-provider";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -33,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        {children}
+        <MotionProvider>{children}</MotionProvider>
         <PwaServiceWorkerRegistrar />
       </body>
     </html>

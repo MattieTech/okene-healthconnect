@@ -120,3 +120,24 @@ class Diagnosis(models.Model):
     class Meta:
         db_table = "diagnoses"
         ordering = ["-created_at"]
+
+
+class TelehealthMessage(models.Model):
+    """Remote consultation advice & messaging thread attached to a telehealth Visit (HOD Section 2.3G)."""
+
+    MODES = [
+        ("text", "Private Text Message"),
+        ("audio_note", "Voice Note / Audio Advice"),
+        ("video_summary", "Video Consultation Summary"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name="telehealth_messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="telehealth_messages")
+    mode = models.CharField(max_length=24, choices=MODES, default="text")
+    message_text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "telehealth_messages"
+        ordering = ["created_at"]

@@ -1,17 +1,37 @@
+"use client";
+
+import { motion, useReducedMotion } from "framer-motion";
 import { CheckCheck, ChevronLeft, Mic, Paperclip, Phone, Play, SendHorizontal, Video } from "lucide-react";
+import { DURATION, EASE_CALM, VIEWPORT_ONCE } from "@/components/motion/motion-config";
 
 // Deterministic waveform heights for the voice-note bubble.
 const wave = [6, 10, 16, 9, 20, 14, 8, 18, 12, 22, 10, 15, 7, 17, 11, 19, 9, 13, 6, 10, 14, 8];
 
 /**
- * Static, decorative preview of the in-app messaging experience.
+ * Interactive-feeling preview of the in-app messaging experience.
  * Hidden from assistive tech as a group; the surrounding section describes the features.
  */
 export function MessagePreview() {
+  const prefersReduced = useReducedMotion();
+
+  const bubble = (delay: number, fromRight = false) =>
+    prefersReduced
+      ? {}
+      : {
+          initial: { opacity: 0, y: 10, x: fromRight ? 8 : -8 },
+          whileInView: { opacity: 1, y: 0, x: 0 },
+          viewport: VIEWPORT_ONCE,
+          transition: { duration: DURATION.base, delay, ease: EASE_CALM },
+        };
+
   return (
-    <div
+    <motion.div
       role="img"
       aria-label="Preview of a private conversation between a patient and a midwife, including a voice note and call options."
+      initial={prefersReduced ? false : { opacity: 0, y: 18, scale: 0.985 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={VIEWPORT_ONCE}
+      transition={{ duration: DURATION.slow, ease: EASE_CALM }}
       className="relative mx-auto w-full max-w-[25rem]"
     >
       <div className="overflow-hidden rounded-[1.5rem] border border-line bg-white shadow-lift sm:rounded-[1.75rem]">
@@ -38,20 +58,20 @@ export function MessagePreview() {
         <div className="space-y-3 bg-warm px-3.5 py-4 text-[0.8125rem] sm:px-4 sm:py-5 sm:text-sm">
           <p className="mx-auto w-fit rounded-full bg-white px-3 py-1 text-[0.6875rem] font-medium text-muted shadow-sm">Today</p>
 
-          <div className="max-w-[80%] rounded-2xl rounded-tl-md border border-line bg-white px-4 py-2.5 text-ink">
+          <motion.div {...bubble(0.08)} className="max-w-[80%] rounded-2xl rounded-tl-md border border-line bg-white px-4 py-2.5 text-ink">
             Good morning! How are you feeling since your last antenatal visit?
             <span className="mt-1 block text-right text-[0.6875rem] text-muted">9:02 AM</span>
-          </div>
+          </motion.div>
 
-          <div className="ml-auto max-w-[80%] rounded-2xl rounded-tr-md bg-berry px-4 py-2.5 text-white">
+          <motion.div {...bubble(0.18, true)} className="ml-auto max-w-[80%] rounded-2xl rounded-tr-md bg-berry px-4 py-2.5 text-white">
             Much better, thank you. Is my next appointment still on Thursday?
             <span className="mt-1 flex items-center justify-end gap-1 text-[0.6875rem] text-white/75">
               9:05 AM <CheckCheck className="size-3.5" aria-hidden="true" />
             </span>
-          </div>
+          </motion.div>
 
           {/* Voice note */}
-          <div className="flex max-w-[85%] items-center gap-3 rounded-2xl rounded-tl-md border border-line bg-white px-3 py-2.5">
+          <motion.div {...bubble(0.28)} className="flex max-w-[85%] items-center gap-3 rounded-2xl rounded-tl-md border border-line bg-white px-3 py-2.5">
             <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-white">
               <Play className="ml-0.5 size-3.5 fill-current" aria-hidden="true" />
             </span>
@@ -61,12 +81,12 @@ export function MessagePreview() {
               ))}
             </span>
             <span className="text-[0.6875rem] font-medium text-muted">0:24</span>
-          </div>
+          </motion.div>
 
-          <div className="max-w-[80%] rounded-2xl rounded-tl-md border border-line bg-white px-4 py-2.5 text-ink max-sm:hidden">
+          <motion.div {...bubble(0.38)} className="max-w-[80%] rounded-2xl rounded-tl-md border border-line bg-white px-4 py-2.5 text-ink max-sm:hidden">
             Yes — Thursday at 10:00 AM. Remember to bring your antenatal card.
             <span className="mt-1 block text-right text-[0.6875rem] text-muted">9:07 AM</span>
-          </div>
+          </motion.div>
         </div>
 
         {/* Composer */}
@@ -81,6 +101,6 @@ export function MessagePreview() {
           </span>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

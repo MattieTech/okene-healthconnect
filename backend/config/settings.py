@@ -92,13 +92,17 @@ ASGI_APPLICATION = "config.asgi.application"
 # or zero-config local db.sqlite3 for offline development and academic demonstrations.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 if DATABASE_URL:
+    _is_supabase = "supabase.co" in DATABASE_URL or "supabase.com" in DATABASE_URL
+    _is_pooler = "pooler.supabase.com" in DATABASE_URL or ":6543/" in DATABASE_URL
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=600,
-            ssl_require="supabase.co" in DATABASE_URL,
+            conn_max_age=0 if _is_pooler else 600,
+            ssl_require=_is_supabase,
         )
     }
+    if _is_pooler:
+        DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 else:
     DATABASES = {
         "default": {

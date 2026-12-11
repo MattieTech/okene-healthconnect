@@ -438,6 +438,32 @@ export function AnalyticsWorkspace({
               Labelled Cohort Size: {mlReadiness.ml_gate.labelled_samples_available} /{" "}
               {mlReadiness.ml_gate.minimum_samples_required} minimum required samples
             </p>
+            {mlReadiness.ml_gate.evaluation_metrics && (
+              <div className="mt-4">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
+                  Validation Metrics ({String(mlReadiness.ml_gate.evaluation_metrics.cohort_type ?? "benchmark")})
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-4 lg:grid-cols-8">
+                  {[
+                    { k: "accuracy", label: "Accuracy" },
+                    { k: "precision", label: "Precision" },
+                    { k: "recall", label: "Recall" },
+                    { k: "f1_score", label: "F1-Score" },
+                    { k: "roc_auc", label: "ROC-AUC" },
+                    { k: "brier_calibration", label: "Brier Cal." },
+                    { k: "false_positive_rate", label: "FP Rate" },
+                    { k: "false_negative_rate", label: "FN Rate" },
+                  ].map((m) => (
+                    <div key={m.k} className="rounded-xl border border-line bg-soft/60 p-2.5 text-center">
+                      <p className="text-[10px] font-semibold text-muted">{m.label}</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-berry">
+                        {mlReadiness.ml_gate.evaluation_metrics?.[m.k] ?? "—"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">

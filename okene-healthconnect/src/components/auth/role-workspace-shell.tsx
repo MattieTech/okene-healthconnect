@@ -19,10 +19,13 @@ import {
   Syringe,
   UserCog,
   Users,
+  Video,
   Wifi,
 } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace/workspace-header";
 import { ButtonLink } from "@/components/ui/button";
+import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/scroll-reveal";
+import { Icon3D } from "@/components/motion/icon-3d";
 import { routes } from "@/config/site";
 import {
   ANALYTICS_ROLES,
@@ -36,6 +39,7 @@ import {
   PHARMACY_ROLES,
   REFERRAL_ROLES,
   ROLE_LABELS,
+  TELEHEALTH_ROLES,
   ROLE_RESPONSIBILITIES,
   type UserRole,
 } from "@/lib/auth/roles";
@@ -70,6 +74,7 @@ export async function RoleWorkspaceShell({
   const canOpenReferrals = (REFERRAL_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenCommunity = (COMMUNITY_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenAnalytics = (ANALYTICS_ROLES as readonly UserRole[]).includes(profile.role);
+  const canOpenTelehealth = (TELEHEALTH_ROLES as readonly UserRole[]).includes(profile.role);
   const canOpenDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
 
   return (
@@ -92,7 +97,8 @@ export async function RoleWorkspaceShell({
           </div>
         )}
 
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-8">
+        <Reveal>
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl">
               <div className="flex flex-wrap items-center gap-2">
@@ -175,6 +181,11 @@ export async function RoleWorkspaceShell({
                   <BarChart3 /> Analytics &amp; AI
                 </ButtonLink>
               )}
+              {canOpenTelehealth && (
+                <ButtonLink href={routes.telehealth} variant="secondary" size="md">
+                  <Video /> Telehealth
+                </ButtonLink>
+              )}
               {canOpenDiseases && (
                 <ButtonLink href={routes.diseaseManagement} variant="secondary" size="md">
                   <Activity /> Disease Registers
@@ -202,11 +213,11 @@ export async function RoleWorkspaceShell({
           </div>
 
           {overview && overview.metrics.length > 0 && (
-            <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StaggerGroup className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" stagger={0.055}>
               {overview.metrics.map((metric) => (
-                <div
+                <StaggerItem
                   key={metric.label}
-                  className="rounded-2xl border border-line bg-warm p-5 transition-colors hover:border-accent/35"
+                  className="rounded-2xl border border-line bg-warm p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-accent/35 hover:shadow-soft"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-semibold tracking-wide text-muted uppercase">{metric.label}</p>
@@ -214,13 +225,15 @@ export async function RoleWorkspaceShell({
                   </div>
                   <p className="mt-2.5 text-3xl font-extrabold tracking-tight text-ink">{metric.value}</p>
                   <p className="mt-1 text-xs text-muted">{metric.hint}</p>
-                </div>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGroup>
           )}
         </section>
+        </Reveal>
 
         {profile.role === "patient" && overview?.patient_card && (
+          <Reveal delay={0.06}>
           <section
             aria-labelledby="digital-card-heading"
             className="grid grid-cols-1 gap-6 rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-8 lg:grid-cols-12"
@@ -260,18 +273,22 @@ export async function RoleWorkspaceShell({
             </div>
 
             <div className="flex flex-col justify-between rounded-2xl border border-line bg-soft p-5 lg:col-span-4">
-              <div>
-                <p className="text-xs font-bold text-berry uppercase">Printable QR Health Card</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  Open your full longitudinal health record to view or print your scannable QR card and dependent child
-                  records.
-                </p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold text-berry uppercase">Printable QR Health Card</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Open your full longitudinal health record to view or print your scannable QR card and dependent child
+                    records.
+                  </p>
+                </div>
+                <Icon3D name="care-clipboard" size="sm" interactive={false} />
               </div>
               <ButtonLink href={routes.patientRecords} variant="accent" size="md" className="mt-5 w-full">
                 View &amp; Print QR Card <ArrowRight />
               </ButtonLink>
             </div>
           </section>
+          </Reveal>
         )}
 
         {overview?.audit_integrity && (

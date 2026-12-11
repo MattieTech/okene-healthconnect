@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { ButtonLink } from "@/components/ui/button";
+import { DesktopNav } from "@/components/layout/desktop-nav";
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { mainNav, routes } from "@/config/site";
+import { routes } from "@/config/site";
 
 /**
  * Mobile/tablet: a floating rounded card that sits over the hero photo.
@@ -15,20 +15,7 @@ export function SiteHeader() {
         {/* No backdrop-filter on this card: it would trap the fixed mobile menu inside it. */}
         <Logo />
 
-        <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
-            {mainNav.map((item) => (
-              <li key={item.label}>
-                <Link
-                  href={item.href}
-                  className="rounded-full px-4 py-2 text-sm font-medium text-ink/80 transition-colors hover:bg-soft hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <DesktopNav />
 
         <div className="hidden items-center gap-2 lg:flex">
           <ButtonLink href={routes.login} variant="ghost" size="sm">

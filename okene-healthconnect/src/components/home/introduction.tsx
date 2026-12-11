@@ -1,5 +1,8 @@
+"use client";
+
 import { CalendarCheck, MessagesSquare, Building2 } from "lucide-react";
 import { SectionHeading } from "@/components/shared/section-heading";
+import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/scroll-reveal";
 
 const pillars = [
   {
@@ -23,29 +26,35 @@ export function Introduction() {
   return (
     <section id="about" aria-labelledby="about-title" className="bg-white py-14 sm:py-24 lg:py-28">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-5">
-          <SectionHeading id="about-title" eyebrow="About Okene HealthConnect" title="Healthcare that puts people first." />
+        <div className="lg:sticky lg:top-28 lg:col-span-5 lg:self-start">
+          <Reveal>
+            <SectionHeading id="about-title" eyebrow="About Okene HealthConnect" title="Healthcare that puts people first." />
+          </Reveal>
         </div>
 
         <div className="lg:col-span-7">
-          <p className="text-lg leading-relaxed text-pretty text-ink sm:text-xl">
-            Okene HealthConnect brings Primary Healthcare Centres across Okene onto one simple digital platform, so
-            families can find services, book appointments and keep their health information organised.
-          </p>
-          <p className="mt-5 text-base leading-relaxed text-pretty text-muted sm:text-lg">
-            Patients, mothers and caregivers can communicate directly with doctors, nurses and midwives, while
-            healthcare teams gain clearer records and more time for the people in front of them.
-          </p>
+          <Reveal delay={0.05}>
+            <p className="text-lg leading-relaxed text-pretty text-ink sm:text-xl">
+              Okene HealthConnect brings Primary Healthcare Centres across Okene onto one simple digital platform, so
+              families can find services, book appointments and keep their health information organised.
+            </p>
+          </Reveal>
+          <Reveal delay={0.1}>
+            <p className="mt-5 text-base leading-relaxed text-pretty text-muted sm:text-lg">
+              Patients, mothers and caregivers can communicate directly with doctors, nurses and midwives, while
+              healthcare teams gain clearer records and more time for the people in front of them.
+            </p>
+          </Reveal>
 
-          <ul className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
+          <StaggerGroup className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
             {pillars.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="bg-warm p-6">
+              <StaggerItem key={title} className="bg-warm p-6 transition-colors duration-200 hover:bg-soft/60">
                 <Icon className="size-5 text-accent" aria-hidden="true" />
                 <h3 className="mt-4 text-[0.9375rem] font-semibold text-ink">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{text}</p>
-              </li>
+              </StaggerItem>
             ))}
-          </ul>
+          </StaggerGroup>
         </div>
       </div>
     </section>
