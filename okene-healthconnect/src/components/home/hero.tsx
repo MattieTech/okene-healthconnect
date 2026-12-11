@@ -6,7 +6,6 @@ import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion
 import { ArrowRight, HeartPulse } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Eyebrow } from "@/components/shared/section-heading";
-import { Icon3D } from "@/components/motion/icon-3d";
 import { DURATION, EASE_CALM } from "@/components/motion/motion-config";
 import { routes, siteImages } from "@/config/site";
 
@@ -111,20 +110,6 @@ export function Hero() {
             Connecting patients and healthcare professionals across Okene.
           </motion.p>
         </div>
-
-        {/* Subtle 3D care badge anchored at bottom-right on wide desktop */}
-        <motion.div
-          initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: DURATION.slow, delay: 0.32, ease: EASE_CALM }}
-          className="pointer-events-none absolute right-8 bottom-8 hidden items-center gap-3 rounded-2xl border border-white/75 bg-white/90 px-4 py-3 shadow-lift backdrop-blur-md xl:flex"
-        >
-          <Icon3D name="appointment-telehealth" size="sm" ambient priority />
-          <div className="pr-1">
-            <p className="text-xs font-bold text-ink">Primary Care &amp; Telehealth</p>
-            <p className="text-[0.7rem] text-muted">Book visits across Okene PHCs</p>
-          </div>
-        </motion.div>
 
         {/* Tablet / small-laptop photograph */}
         <motion.div
