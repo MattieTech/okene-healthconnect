@@ -272,7 +272,7 @@ export function WorkspaceHeader({
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
           <div className="flex shrink-0 items-center gap-3">
             <Logo />
-            <span className="hidden rounded-full border border-line bg-soft px-2.5 py-0.5 text-[11px] font-bold text-berry xl:inline-flex">
+            <span className="hidden rounded-full border border-line bg-soft px-2.5 py-0.5 text-[11px] font-bold text-berry 2xl:inline-flex">
               {ROLE_LABELS[profile.role]}
             </span>
           </div>
@@ -286,7 +286,7 @@ export function WorkspaceHeader({
                   type="button"
                   onClick={() => setSelectedGroupId(group.id)}
                   className={cn(
-                    "inline-flex h-9 cursor-pointer items-center rounded-full px-3.5 text-xs font-bold whitespace-nowrap transition-all",
+                    "inline-flex h-9 cursor-pointer items-center rounded-full px-3 text-xs font-bold whitespace-nowrap transition-all",
                     isActive
                       ? "bg-berry text-white shadow-xs"
                       : "text-muted hover:bg-soft hover:text-berry",
