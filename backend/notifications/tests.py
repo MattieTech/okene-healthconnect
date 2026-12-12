@@ -1,3 +1,6 @@
+import os
+from unittest.mock import patch
+
 from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -62,17 +65,18 @@ class NotificationsEducationFeedbackTests(TestCase):
         self.assertTrue(art_val.json()["ebira_available"])
 
         patient = Patient.objects.first()
-        send_res = chw.post(
-            "/api/v1/notifications/send/",
-            {
-                "patient_id": str(patient.id),
-                "channel": "sms",
-                "language": "ebira",
-                "notification_type": "anc_reminder",
-                "message": "Enyinya ANC reminder for tomorrow.",
-            },
-            format="json",
-        )
+        with patch.dict(os.environ, {"SMS_PROVIDER": "sandbox_log"}):
+            send_res = chw.post(
+                "/api/v1/notifications/send/",
+                {
+                    "patient_id": str(patient.id),
+                    "channel": "sms",
+                    "language": "ebira",
+                    "notification_type": "anc_reminder",
+                    "message": "Enyinya ANC reminder for tomorrow.",
+                },
+                format="json",
+            )
         self.assertEqual(send_res.status_code, 201)
         self.assertEqual(send_res.json()["provider"], "sandbox_log")
 

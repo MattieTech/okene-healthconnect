@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -39,6 +40,8 @@ class PatientOrGeneralLoginView(APIView):
     """POST /api/v1/auth/login/ — Authenticates any active account by email or Nigerian phone."""
 
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_login"
 
     def post(self, request):
         serializer = LoginRequestSerializer(data=request.data)
@@ -98,6 +101,8 @@ class StaffLoginView(APIView):
     """POST /api/v1/auth/staff/login/ — Enforces staff-only access server-side."""
 
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_login"
 
     def post(self, request):
         serializer = LoginRequestSerializer(data=request.data)
@@ -260,12 +265,13 @@ class CurrentUserProfileView(APIView):
 
 
 class LogoutView(APIView):
-    """POST /api/v1/auth/logout/ — Audits session termination."""
+    """POST /api/v1/auth/logout/ — Audits session termination and clears active presence."""
 
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
         if request.user and request.user.is_authenticated:
+            User.objects.filter(pk=request.user.pk).update(last_active_at=None)
             record_audit_event(
                 request=request,
                 actor=request.user,
@@ -274,6 +280,18 @@ class LogoutView(APIView):
                 entity_id=str(request.user.id),
             )
         return Response({"status": "signed_out"})
+
+
+class PresenceHeartbeatView(APIView):
+    """POST /api/v1/auth/presence/ — Updates authenticated user's genuine last_active_at timestamp."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        now = timezone.now()
+        offline = bool(request.data.get("offline"))
+        User.objects.filter(pk=request.user.pk).update(last_active_at=None if offline else now)
+        return Response({"status": "offline" if offline else "online", "last_active_at": None if offline else now.isoformat()})
 
 
 def _find_active_user_by_identifier(identifier: str) -> tuple[User | None, str]:
@@ -285,7 +303,7 @@ def _find_active_user_by_identifier(identifier: str) -> tuple[User | None, str]:
         return user, "email"
     phone = normalize_nigerian_phone(raw)
     if phone:
-        user = User.objects.filter(phone_number=phone, is_active=True).first()
+        user = User.objects.filter(phone=phone, is_active=True).first()
         return user, "sms"
     return None, "sms"
 
@@ -294,6 +312,8 @@ class PasswordRecoveryRequestView(APIView):
     """POST /api/v1/auth/password-recovery/ — Non-enumerating OTP recovery dispatch."""
 
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_recovery"
 
     def post(self, request):
         identifier = str(request.data.get("identifier", "")).strip()
@@ -318,8 +338,8 @@ class PasswordRecoveryRequestView(APIView):
                     "Okene HealthConnect — Password Reset OTP",
                     message_body,
                 )
-            elif user.phone_number:
-                send_sms_message(user.phone_number, message_body)
+            elif user.phone:
+                send_sms_message(user.phone, message_body)
             elif user.email:
                 send_email_message(
                     user.email,

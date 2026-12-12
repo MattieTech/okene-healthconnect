@@ -1,7 +1,20 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
 ACCESS_COOKIE_NAME = "ohc_access_token"
+
+
+def _touch_user_presence(user) -> None:
+    if not user or not getattr(user, "is_authenticated", False):
+        return
+    now = timezone.now()
+    last = getattr(user, "last_active_at", None)
+    if last is None or (now - last) > timedelta(seconds=20):
+        type(user).objects.filter(pk=user.pk).update(last_active_at=now)
+        user.last_active_at = now
 
 
 class CookieOrHeaderJWTAuthentication(JWTAuthentication):
@@ -13,7 +26,10 @@ class CookieOrHeaderJWTAuthentication(JWTAuthentication):
     def authenticate(self, request):
         header = self.get_header(request)
         if header is not None:
-            return super().authenticate(request)
+            result = super().authenticate(request)
+            if result is not None:
+                _touch_user_presence(result[0])
+            return result
 
         raw_token = request.COOKIES.get(ACCESS_COOKIE_NAME)
         if not raw_token:
@@ -21,6 +37,8 @@ class CookieOrHeaderJWTAuthentication(JWTAuthentication):
 
         try:
             validated_token = self.get_validated_token(raw_token)
-            return self.get_user(validated_token), validated_token
+            user = self.get_user(validated_token)
+            _touch_user_presence(user)
+            return user, validated_token
         except (InvalidToken, TokenError):
             return None

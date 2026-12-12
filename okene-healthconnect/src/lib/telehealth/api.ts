@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { ACCESS_TOKEN_COOKIE, getBackendApiBaseUrl } from "@/lib/api/config";
-import type { TelehealthMessageItem, TelehealthSessionItem } from "@/lib/telehealth/types";
+import type { TelehealthSessionItem, TelehealthThreadPayload } from "@/lib/telehealth/types";
 
 async function fetchAuthJson<T>(path: string): Promise<T | null> {
   const store = await cookies();
@@ -23,10 +23,8 @@ export async function fetchTelehealthSessions(): Promise<TelehealthSessionItem[]
   return Array.isArray(data?.results) ? data.results : [];
 }
 
-export async function fetchTelehealthThread(
-  visitId: string,
-): Promise<{ session: TelehealthSessionItem; messages: TelehealthMessageItem[] } | null> {
-  return fetchAuthJson<{ session: TelehealthSessionItem; messages: TelehealthMessageItem[] }>(
+export async function fetchTelehealthThread(visitId: string): Promise<TelehealthThreadPayload | null> {
+  return fetchAuthJson<TelehealthThreadPayload>(
     `/consultations/telehealth/${encodeURIComponent(visitId)}/messages/`,
   );
 }

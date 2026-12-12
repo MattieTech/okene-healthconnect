@@ -3,7 +3,7 @@
 import { Suspense, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { usePathname } from "next/navigation";
-import { DURATION, EASE_CALM } from "@/components/motion/motion-config";
+import { EASE_CALM } from "@/components/motion/motion-config";
 
 function PageTransitionInner({ children, className }: { children: ReactNode; className?: string }) {
   const pathname = usePathname();
@@ -20,7 +20,7 @@ function PageTransitionInner({ children, className }: { children: ReactNode; cla
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: DURATION.fast + 0.04, ease: EASE_CALM }}
+        transition={{ duration: 0.42, ease: EASE_CALM }}
         className={className}
       >
         {children}

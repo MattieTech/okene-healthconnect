@@ -34,6 +34,7 @@ async function TelehealthPageContent({ searchParams }: TelehealthPageProps) {
     canStartAsStaff ? fetchPatientDirectory({ scope: "facility" }) : Promise.resolve({ count: 0, results: [] }),
   ]);
 
+  const hasExplicitSelection = Boolean(sp.session);
   const selectedId = sp.session || sessions[0]?.id || "";
   const activeThread = selectedId ? await fetchTelehealthThread(selectedId) : null;
 
@@ -41,25 +42,27 @@ async function TelehealthPageContent({ searchParams }: TelehealthPageProps) {
     <div className="flex min-h-dvh flex-col bg-warm">
       <WorkspaceHeader profile={profile} activeNav="telehealth" />
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-5 py-8 sm:px-8 sm:py-10">
-        <div>
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 space-y-4 px-3 py-4 sm:space-y-6 sm:px-8 sm:py-8">
+        <div className={hasExplicitSelection ? "hidden lg:block" : ""}>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
             <Video className="size-3.5" aria-hidden="true" />
             Telehealth &amp; Remote Consultation
           </span>
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Remote Consultation &amp; Patient-Clinician Messaging
+          <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-ink sm:text-3xl">
+            Remote Consultation &amp; Messaging
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            Connect remotely with your Okene PHC clinician or midwife for follow-up advice, symptom triage, and
-            continuity of care when travelling to the centre is difficult.
+          <p className="mt-1 text-xs text-muted sm:text-sm">
+            Connect securely with your Okene PHC care team via text, voice notes, medical documents, and live calls.
           </p>
         </div>
 
         <TelehealthWorkspace
+          key={selectedId || "none"}
           sessions={sessions}
           activeThread={activeThread}
+          hasExplicitSelection={hasExplicitSelection}
           patients={patientDir.results}
+          currentUserId={profile.id}
           currentUserName={`${profile.firstName} ${profile.lastName}`.trim() || profile.email || "User"}
           currentUserRole={profile.role}
           isPatient={isPatient}

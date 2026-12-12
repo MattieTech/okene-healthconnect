@@ -29,7 +29,12 @@ async function PatientAppointmentsContent() {
   if (portalRecords?.own_record) profiles.push(portalRecords.own_record);
   if (portalRecords?.dependents) profiles.push(...portalRecords.dependents);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
   return (
     <div className="flex min-h-dvh flex-col bg-warm">

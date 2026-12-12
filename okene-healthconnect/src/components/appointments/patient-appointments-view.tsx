@@ -280,7 +280,7 @@ export function PatientAppointmentsView({
 
       {/* Patient Appointments & Live Queue Position */}
       <Reveal delay={0.08}>
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7">
+        <section id="my-appointments" className="scroll-mt-20 rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7">
           <h2 className="text-lg font-bold text-ink">Your Appointments &amp; Live Queue Status ({appointments.length})</h2>
 
           {appointments.length === 0 ? (

@@ -128,16 +128,78 @@ class TelehealthMessage(models.Model):
     MODES = [
         ("text", "Private Text Message"),
         ("audio_note", "Voice Note / Audio Advice"),
+        ("attachment", "Medical Document / Attachment"),
         ("video_summary", "Video Consultation Summary"),
+        ("call_log", "Voice / Video Call Event"),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name="telehealth_messages")
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="telehealth_messages")
     mode = models.CharField(max_length=24, choices=MODES, default="text")
-    message_text = models.TextField()
+    message_text = models.TextField(blank=True, default="")
+    client_message_id = models.CharField(max_length=64, null=True, blank=True, db_index=True)
+
+    attachment_file = models.FileField(upload_to="telehealth_attachments/%Y/%m/", null=True, blank=True)
+    attachment_name = models.CharField(max_length=255, blank=True, default="")
+    attachment_mime = models.CharField(max_length=120, blank=True, default="")
+    attachment_size = models.PositiveIntegerField(null=True, blank=True)
+    audio_duration_seconds = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = "telehealth_messages"
         ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["visit", "client_message_id"],
+                condition=models.Q(client_message_id__isnull=False),
+                name="uniq_telehealth_client_msg_per_visit",
+            )
+        ]
+
+
+class TelehealthCallSession(models.Model):
+    """WebRTC signaling session for voice and video calls attached to a telehealth Visit."""
+
+    CALL_TYPES = [
+        ("audio", "Voice Call"),
+        ("video", "Video Call"),
+    ]
+    STATUS_CHOICES = [
+        ("ringing", "Ringing"),
+        ("active", "Active"),
+        ("ended", "Ended"),
+        ("rejected", "Rejected"),
+        ("missed", "Missed"),
+        ("failed", "Failed"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name="telehealth_calls")
+    caller = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="initiated_telehealth_calls"
+    )
+    callee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="received_telehealth_calls",
+    )
+    call_type = models.CharField(max_length=12, choices=CALL_TYPES, default="audio")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="ringing", db_index=True)
+    offer_sdp = models.TextField(blank=True, default="")
+    answer_sdp = models.TextField(blank=True, default="")
+    caller_ice_candidates = models.JSONField(default=list, blank=True)
+    callee_ice_candidates = models.JSONField(default=list, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "telehealth_calls"
+        ordering = ["-started_at"]

@@ -36,11 +36,36 @@ export function InactivityGuard({ timeoutMs = DEFAULT_TIMEOUT_MS }: { timeoutMs?
       }
     }, 1000);
 
+    const sendHeartbeat = (offline = false) => {
+      if (offline && typeof navigator !== "undefined" && navigator.sendBeacon) {
+        navigator.sendBeacon(
+          "/api/auth/presence",
+          new Blob([JSON.stringify({ offline: true })], { type: "application/json" }),
+        );
+        return;
+      }
+      if (document.visibilityState === "visible") {
+        void fetch("/api/auth/presence", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ offline: false }),
+          keepalive: true,
+        }).catch(() => undefined);
+      }
+    };
+
+    sendHeartbeat(false);
+    const heartbeatInterval = window.setInterval(() => sendHeartbeat(false), 25_000);
+    const handlePageHide = () => sendHeartbeat(true);
+    window.addEventListener("pagehide", handlePageHide);
+
     return () => {
       for (const evt of events) {
         window.removeEventListener(evt, markActive);
       }
       window.clearInterval(interval);
+      window.clearInterval(heartbeatInterval);
+      window.removeEventListener("pagehide", handlePageHide);
     };
   }, [timeoutMs]);
 

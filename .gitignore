@@ -8,6 +8,7 @@ backend/db.sqlite3
 backend/db.sqlite3-journal
 backend/.env
 backend/*.log
+backend/private_media/
 
 # Next.js / Node Frontend
 okene-healthconnect/node_modules/
