@@ -45,11 +45,17 @@ export function VoiceNoteRecorder({ onSendVoiceNote, onCancel, disabled }: Voice
   const blobRef = useRef<Blob | null>(null);
   const mimeRef = useRef<string>("audio/webm");
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const cancelledRef = useRef(false);
 
   useEffect(() => {
-    let cancelled = false;
+    cancelledRef.current = false;
 
     async function startRecording() {
+      if (typeof window !== "undefined" && !window.isSecureContext) {
+        setErrorMsg("Microphone recording requires HTTPS or localhost.");
+        setStage("error");
+        return;
+      }
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
         setErrorMsg("Voice recording is not supported on this browser.");
         setStage("error");
@@ -58,7 +64,7 @@ export function VoiceNoteRecorder({ onSendVoiceNote, onCancel, disabled }: Voice
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (cancelled) {
+        if (cancelledRef.current) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
@@ -76,15 +82,33 @@ export function VoiceNoteRecorder({ onSendVoiceNote, onCancel, disabled }: Voice
           }
         };
 
+        recorder.onerror = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          if (timerRef.current) {
+            window.clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
+          if (!cancelledRef.current) {
+            setErrorMsg("Recording failed. Please check your microphone and try again.");
+            setStage("error");
+          }
+        };
+
         recorder.onstop = () => {
           stream.getTracks().forEach((t) => t.stop());
           if (timerRef.current) {
             window.clearInterval(timerRef.current);
             timerRef.current = null;
           }
+          if (cancelledRef.current) return;
           const finalMime = recorder.mimeType || mimeRef.current || "audio/webm";
           mimeRef.current = finalMime;
           const blob = new Blob(chunksRef.current, { type: finalMime });
+          if (blob.size === 0) {
+            setErrorMsg("No audio was captured. Please speak closer to the microphone and try again.");
+            setStage("error");
+            return;
+          }
           blobRef.current = blob;
           const nextUrl = URL.createObjectURL(blob);
           setAudioUrl((prev) => {
@@ -104,10 +128,13 @@ export function VoiceNoteRecorder({ onSendVoiceNote, onCancel, disabled }: Voice
           }
         }, 1000);
       } catch (err) {
+        if (cancelledRef.current) return;
         const msg =
           err instanceof DOMException && err.name === "NotAllowedError"
             ? "Microphone permission was denied. Please allow microphone access in your browser settings."
-            : "Could not access your microphone. Please check your device.";
+            : err instanceof DOMException && err.name === "NotFoundError"
+              ? "No microphone was found on this device."
+              : "Could not access your microphone. Please check your device.";
         setErrorMsg(msg);
         setStage("error");
       }
@@ -116,10 +143,14 @@ export function VoiceNoteRecorder({ onSendVoiceNote, onCancel, disabled }: Voice
     void startRecording();
 
     return () => {
-      cancelled = true;
+      cancelledRef.current = true;
       if (timerRef.current) window.clearInterval(timerRef.current);
       if (recorderRef.current && recorderRef.current.state !== "inactive") {
-        recorderRef.current.stop();
+        try {
+          recorderRef.current.stop();
+        } catch {
+          // Ignore already-stopped recorder
+        }
       }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
@@ -129,6 +160,11 @@ export function VoiceNoteRecorder({ onSendVoiceNote, onCancel, disabled }: Voice
 
   function handleStop() {
     if (recorderRef.current && recorderRef.current.state === "recording") {
+      try {
+        recorderRef.current.requestData();
+      } catch {
+        // Not supported on all browsers
+      }
       recorderRef.current.stop();
     }
   }

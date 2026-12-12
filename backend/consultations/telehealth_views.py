@@ -20,14 +20,15 @@ TELEHEALTH_STAFF_ROLES = {UserRole.CLINICIAN, UserRole.NURSE_MIDWIFE, UserRole.P
 ONLINE_WINDOW_SECONDS = 60
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB
 
-ALLOWED_AUDIO_EXTENSIONS = {".webm", ".ogg", ".mp3", ".m4a", ".wav", ".mp4"}
-ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+ALLOWED_AUDIO_EXTENSIONS = {".webm", ".ogg", ".mp3", ".m4a", ".wav", ".mp4", ".aac", ".3gp"}
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"}
 ALLOWED_DOC_EXTENSIONS = {".pdf", ".txt", ".csv", ".doc", ".docx"}
 ALLOWED_EXTENSIONS = ALLOWED_AUDIO_EXTENSIONS | ALLOWED_IMAGE_EXTENSIONS | ALLOWED_DOC_EXTENSIONS
 
-ALLOWED_MIME_PREFIXES = ("audio/", "image/", "video/webm")
+ALLOWED_MIME_PREFIXES = ("audio/", "image/", "video/webm", "video/mp4")
 ALLOWED_EXACT_MIMES = {
     "application/pdf",
+    "application/x-pdf",
     "text/plain",
     "text/csv",
     "application/msword",

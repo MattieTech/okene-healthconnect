@@ -61,6 +61,7 @@ export function WebRtcCallOverlay({
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [cameraNotice, setCameraNotice] = useState("");
   const [durationSecs, setDurationSecs] = useState(0);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -203,6 +204,7 @@ export function WebRtcCallOverlay({
     void startOutgoing();
     return () => {
       cancelled = true;
+      cleanupMediaAndPc();
     };
   }, [outgoingRequest, visitId, setupPeerConnection, cleanupMediaAndPc]);
 
@@ -350,24 +352,74 @@ export function WebRtcCallOverlay({
   async function switchCamera() {
     const stream = localStreamRef.current;
     const pc = pcRef.current;
-    if (!stream || !pc || call?.call_type !== "video") return;
+    const isVideoCall = (call?.call_type ?? outgoingRequest?.callType) === "video";
+    if (!stream || !pc || !isVideoCall) return;
+
+    setCameraNotice("");
+    const currentVideoTrack = stream.getVideoTracks()[0];
+    const currentDeviceId = currentVideoTrack?.getSettings()?.deviceId;
     const nextMode = facingMode === "user" ? "environment" : "user";
+
     try {
-      const newStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: nextMode } });
-      const newTrack = newStream.getVideoTracks()[0];
-      const sender = pc.getSenders().find((s) => s.track?.kind === "video");
-      if (sender && newTrack) {
-        await sender.replaceTrack(newTrack);
-      }
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = devices.filter((d) => d.kind === "videoinput");
+
+      // Stop old track first so mobile/desktop hardware releases the camera lock
       stream.getVideoTracks().forEach((t) => {
         t.stop();
         stream.removeTrack(t);
       });
-      if (newTrack) stream.addTrack(newTrack);
-      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+
+      let newStream: MediaStream | null = null;
+      if (videoInputs.length >= 2) {
+        const curIdx = videoInputs.findIndex((d) => d.deviceId === currentDeviceId);
+        const nextDevice = videoInputs[(curIdx + 1) % videoInputs.length];
+        newStream = await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: nextDevice.deviceId } },
+        });
+      } else {
+        try {
+          newStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { exact: nextMode } },
+          });
+        } catch {
+          newStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: nextMode },
+          });
+        }
+      }
+
+      const newTrack = newStream.getVideoTracks()[0];
+      if (!newTrack) throw new Error("No video track available");
+
+      const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+      if (sender) {
+        await sender.replaceTrack(newTrack);
+      }
+
+      const updatedStream = new MediaStream([...stream.getAudioTracks(), newTrack]);
+      localStreamRef.current = updatedStream;
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = updatedStream;
+      }
       setFacingMode(nextMode);
+      setCamOff(false);
     } catch {
-      // Single camera device
+      setCameraNotice("Could not switch camera (only one camera may be available).");
+      // Attempt to restore previous camera if it was stopped
+      try {
+        const fallback = await navigator.mediaDevices.getUserMedia({ video: true });
+        const restoredTrack = fallback.getVideoTracks()[0];
+        if (restoredTrack) {
+          const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+          if (sender) await sender.replaceTrack(restoredTrack);
+          const updatedStream = new MediaStream([...stream.getAudioTracks(), restoredTrack]);
+          localStreamRef.current = updatedStream;
+          if (localVideoRef.current) localVideoRef.current.srcObject = updatedStream;
+        }
+      } catch {
+        // Ignore if camera cannot be reopened
+      }
     }
   }
 
@@ -396,6 +448,7 @@ export function WebRtcCallOverlay({
             {phase === "connected" && `Connected · ${formatCallDuration(durationSecs)}`}
             {(phase === "ended" || phase === "error") && (errorMsg || "Call ended")}
           </p>
+          {cameraNotice && <p className="mt-1 text-xs font-medium text-amber-300">{cameraNotice}</p>}
         </div>
       </div>
 

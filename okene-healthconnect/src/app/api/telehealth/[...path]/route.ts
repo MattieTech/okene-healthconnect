@@ -2,26 +2,20 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_TOKEN_COOKIE, getBackendApiBaseUrl, REFRESH_TOKEN_COOKIE } from "@/lib/api/config";
 
-async function getAccessToken(): Promise<{ token: string; refreshed: string | null }> {
-  const store = await cookies();
-  const access = store.get(ACCESS_TOKEN_COOKIE)?.value ?? "";
-  if (access) return { token: access, refreshed: null };
-
-  const refresh = store.get(REFRESH_TOKEN_COOKIE)?.value ?? "";
-  if (!refresh) return { token: "", refreshed: null };
-
+async function refreshAccessToken(refreshToken: string): Promise<string | null> {
+  if (!refreshToken) return null;
   try {
     const res = await fetch(`${getBackendApiBaseUrl()}/auth/refresh/`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ refresh }),
+      body: JSON.stringify({ refresh: refreshToken }),
       cache: "no-store",
     });
-    if (!res.ok) return { token: "", refreshed: null };
+    if (!res.ok) return null;
     const data = (await res.json()) as { access?: string };
-    return { token: data.access ?? "", refreshed: data.access ?? null };
+    return data.access ?? null;
   } catch {
-    return { token: "", refreshed: null };
+    return null;
   }
 }
 
@@ -36,35 +30,58 @@ async function handleProxy(
   context: { params: Promise<{ path: string[] }> },
 ): Promise<NextResponse> {
   const { path } = await context.params;
-  const { token, refreshed } = await getAccessToken();
+  const store = await cookies();
+  let token = store.get(ACCESS_TOKEN_COOKIE)?.value ?? "";
+  const refresh = store.get(REFRESH_TOKEN_COOKIE)?.value ?? "";
+  let refreshed: string | null = null;
+
+  if (!token && refresh) {
+    refreshed = await refreshAccessToken(refresh);
+    token = refreshed ?? "";
+  }
   if (!token) {
     return NextResponse.json({ detail: "Session expired. Please sign in again." }, { status: 401 });
   }
 
   const upstreamUrl = buildUpstreamUrl(path ?? [], request.nextUrl.search);
-  const headers = new Headers();
-  headers.set("Authorization", `Bearer ${token}`);
+  const contentType = request.headers.get("content-type") || "";
+  const isMultipart = contentType.includes("multipart/form-data");
 
-  const contentType = request.headers.get("content-type");
-  let body: BodyInit | undefined;
+  let multipartData: FormData | null = null;
+  let textBody: string | undefined;
+
   if (request.method !== "GET" && request.method !== "HEAD") {
-    if (contentType && contentType.includes("multipart/form-data")) {
-      headers.set("Content-Type", contentType);
-      body = await request.arrayBuffer();
+    if (isMultipart) {
+      multipartData = await request.formData();
     } else {
-      headers.set("Content-Type", contentType || "application/json");
-      body = await request.text();
+      textBody = await request.text();
     }
   }
 
-  let upstreamRes: Response;
-  try {
-    upstreamRes = await fetch(upstreamUrl, {
+  const sendUpstream = async (bearer: string): Promise<Response> => {
+    const headers = new Headers();
+    headers.set("Authorization", `Bearer ${bearer}`);
+    if (!isMultipart && request.method !== "GET" && request.method !== "HEAD") {
+      headers.set("Content-Type", contentType || "application/json");
+    }
+    return fetch(upstreamUrl, {
       method: request.method,
       headers,
-      body,
+      body: isMultipart ? (multipartData ?? undefined) : textBody,
       cache: "no-store",
     });
+  };
+
+  let upstreamRes: Response;
+  try {
+    upstreamRes = await sendUpstream(token);
+    if (upstreamRes.status === 401 && refresh) {
+      const nextToken = await refreshAccessToken(refresh);
+      if (nextToken) {
+        refreshed = nextToken;
+        upstreamRes = await sendUpstream(nextToken);
+      }
+    }
   } catch {
     return NextResponse.json({ detail: "Unable to reach healthcare messaging server." }, { status: 502 });
   }

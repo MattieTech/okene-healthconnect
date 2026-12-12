@@ -410,6 +410,8 @@ export function TelehealthWorkspace({
           } catch {
             void refreshActiveThread();
           }
+        } else if (xhr.status === 413) {
+          setSendError("File is too large for upload (max 4 MB). Please choose a smaller file.");
         } else {
           try {
             const err = JSON.parse(xhr.responseText) as { detail?: string };
@@ -925,7 +927,7 @@ export function TelehealthWorkspace({
                   <input
                     ref={imageInputRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept="image/*"
                     className="hidden"
                     onChange={(e) => {
                       handleSelectFile(e.target.files?.[0]);
@@ -935,7 +937,7 @@ export function TelehealthWorkspace({
                   <input
                     ref={docInputRef}
                     type="file"
-                    accept=".pdf,.txt,.csv,.doc,.docx,application/pdf,text/plain,text/csv"
+                    accept=".pdf,.txt,.csv,.doc,.docx,application/pdf,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     className="hidden"
                     onChange={(e) => {
                       handleSelectFile(e.target.files?.[0]);
