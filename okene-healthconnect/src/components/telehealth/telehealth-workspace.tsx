@@ -219,7 +219,7 @@ export function TelehealthWorkspace({
   const refreshActiveThread = useCallback(async () => {
     if (!activeVisitId) return;
     try {
-      const res = await fetch(`/api/telehealth/${encodeURIComponent(activeVisitId)}/messages/`, {
+      const res = await fetch(`/api/telehealth/${encodeURIComponent(activeVisitId)}/messages`, {
         cache: "no-store",
       });
       if (!res.ok) return;
@@ -239,7 +239,7 @@ export function TelehealthWorkspace({
 
   const refreshSessionsList = useCallback(async () => {
     try {
-      const res = await fetch("/api/telehealth/", { cache: "no-store" });
+      const res = await fetch("/api/telehealth", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { results?: TelehealthSessionItem[] };
       if (Array.isArray(data.results)) setSessions(data.results);
@@ -316,7 +316,7 @@ export function TelehealthWorkspace({
     setSendingText(true);
 
     try {
-      const res = await fetch(`/api/telehealth/${encodeURIComponent(activeVisitId)}/messages/`, {
+      const res = await fetch(`/api/telehealth/${encodeURIComponent(activeVisitId)}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -389,7 +389,7 @@ export function TelehealthWorkspace({
     await new Promise<void>((resolve) => {
       const xhr = new XMLHttpRequest();
       uploadXhrRef.current = xhr;
-      xhr.open("POST", `/api/telehealth/${encodeURIComponent(activeVisitId)}/messages/`);
+      xhr.open("POST", `/api/telehealth/${encodeURIComponent(activeVisitId)}/messages`);
 
       xhr.upload.onprogress = (evt) => {
         if (evt.lengthComputable) {
@@ -452,19 +452,24 @@ export function TelehealthWorkspace({
     formData.append("audio_duration_seconds", String(durationSeconds));
     formData.append("client_message_id", clientMsgId);
 
-    const res = await fetch(`/api/telehealth/${encodeURIComponent(activeVisitId)}/messages/`, {
-      method: "POST",
-      body: formData,
-    });
-    if (!res.ok) {
-      const err = (await res.json().catch(() => null)) as { detail?: string } | null;
-      setSendError(err?.detail || "Could not send voice note.");
-      return;
+    setSendError(null);
+    try {
+      const res = await fetch(`/api/telehealth/${encodeURIComponent(activeVisitId)}/messages`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { detail?: string } | null;
+        setSendError(err?.detail || `Could not send voice note (error ${res.status}).`);
+        return;
+      }
+      const saved = (await res.json()) as TelehealthMessageItem;
+      setMessages((prev) => [...prev, saved]);
+      setRecordingMode(false);
+      void refreshSessionsList();
+    } catch {
+      setSendError("Network error while sending voice note. Please check your connection.");
     }
-    const saved = (await res.json()) as TelehealthMessageItem;
-    setMessages((prev) => [...prev, saved]);
-    setRecordingMode(false);
-    void refreshSessionsList();
   }
 
   const peerName = sessionInfo

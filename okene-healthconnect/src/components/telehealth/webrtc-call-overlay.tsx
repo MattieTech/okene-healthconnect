@@ -90,7 +90,7 @@ export function WebRtcCallOverlay({
   const sendSignal = useCallback(
     async (callId: string, payload: Record<string, unknown>) => {
       try {
-        const res = await fetch(`/api/telehealth/${visitId}/calls/${callId}/signal/`, {
+        const res = await fetch(`/api/telehealth/${visitId}/calls/${callId}/signal`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -178,7 +178,7 @@ export function WebRtcCallOverlay({
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
 
-        const res = await fetch(`/api/telehealth/${visitId}/calls/`, {
+        const res = await fetch(`/api/telehealth/${visitId}/calls`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -215,7 +215,7 @@ export function WebRtcCallOverlay({
 
     const timer = window.setInterval(async () => {
       try {
-        const res = await fetch(`/api/telehealth/${visitId}/calls/${cid}/`);
+        const res = await fetch(`/api/telehealth/${visitId}/calls/${cid}`);
         if (!res.ok) return;
         const latest = (await res.json()) as TelehealthCallItem;
         setCall(latest);
