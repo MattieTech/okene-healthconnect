@@ -29,88 +29,87 @@ async function handleProxy(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> },
 ): Promise<NextResponse> {
-  const { path } = await context.params;
-  const store = await cookies();
-  let token = store.get(ACCESS_TOKEN_COOKIE)?.value ?? "";
-  const refresh = store.get(REFRESH_TOKEN_COOKIE)?.value ?? "";
-  let refreshed: string | null = null;
-
-  if (!token && refresh) {
-    refreshed = await refreshAccessToken(refresh);
-    token = refreshed ?? "";
-  }
-  if (!token) {
-    return NextResponse.json({ detail: "Session expired. Please sign in again." }, { status: 401 });
-  }
-
-  const upstreamUrl = buildUpstreamUrl(path ?? [], request.nextUrl.search);
-  const contentType = request.headers.get("content-type") || "";
-  const isMultipart = contentType.includes("multipart/form-data");
-
-  let multipartData: FormData | null = null;
-  let textBody: string | undefined;
-
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    if (isMultipart) {
-      multipartData = await request.formData();
-    } else {
-      textBody = await request.text();
-    }
-  }
-
-  const sendUpstream = async (bearer: string): Promise<Response> => {
-    const headers = new Headers();
-    headers.set("Authorization", `Bearer ${bearer}`);
-    if (!isMultipart && request.method !== "GET" && request.method !== "HEAD") {
-      headers.set("Content-Type", contentType || "application/json");
-    }
-    return fetch(upstreamUrl, {
-      method: request.method,
-      headers,
-      body: isMultipart ? (multipartData ?? undefined) : textBody,
-      cache: "no-store",
-    });
-  };
-
-  let upstreamRes: Response;
   try {
-    upstreamRes = await sendUpstream(token);
-    if (upstreamRes.status === 401 && refresh) {
-      const nextToken = await refreshAccessToken(refresh);
-      if (nextToken) {
-        refreshed = nextToken;
-        upstreamRes = await sendUpstream(nextToken);
-      }
+    const { path } = await context.params;
+    const store = await cookies();
+    let token = store.get(ACCESS_TOKEN_COOKIE)?.value ?? "";
+    const refresh = store.get(REFRESH_TOKEN_COOKIE)?.value ?? "";
+    let refreshed: string | null = null;
+
+    if (!token && refresh) {
+      refreshed = await refreshAccessToken(refresh);
+      token = refreshed ?? "";
     }
-  } catch {
-    return NextResponse.json({ detail: "Unable to reach healthcare messaging server." }, { status: 502 });
-  }
+    if (!token) {
+      return NextResponse.json({ detail: "Session expired. Please sign in again." }, { status: 401 });
+    }
 
-  const resHeaders = new Headers();
-  const upstreamType = upstreamRes.headers.get("content-type") || "application/json";
-  resHeaders.set("Content-Type", upstreamType);
-  const disposition = upstreamRes.headers.get("content-disposition");
-  if (disposition) resHeaders.set("Content-Disposition", disposition);
-  const cacheControl = upstreamRes.headers.get("cache-control");
-  if (cacheControl) resHeaders.set("Cache-Control", cacheControl);
-  resHeaders.set("X-Content-Type-Options", "nosniff");
+    const upstreamUrl = buildUpstreamUrl(path ?? [], request.nextUrl.search);
+    const contentType = request.headers.get("content-type") || "";
 
-  const buf = await upstreamRes.arrayBuffer();
-  const response = new NextResponse(buf, {
-    status: upstreamRes.status,
-    headers: resHeaders,
-  });
+    let rawBody: Uint8Array | undefined;
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      rawBody = new Uint8Array(await request.arrayBuffer());
+    }
 
-  if (refreshed) {
-    response.cookies.set(ACCESS_TOKEN_COOKIE, refreshed, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 2,
+    const sendUpstream = async (bearer: string): Promise<Response> => {
+      const headers = new Headers();
+      headers.set("Authorization", `Bearer ${bearer}`);
+      if (rawBody && rawBody.byteLength > 0) {
+        headers.set("Content-Type", contentType || "application/json");
+      }
+      return fetch(upstreamUrl, {
+        method: request.method,
+        headers,
+        body: rawBody ? (rawBody as unknown as BodyInit) : undefined,
+        cache: "no-store",
+      });
+    };
+
+    let upstreamRes: Response;
+    try {
+      upstreamRes = await sendUpstream(token);
+      if (upstreamRes.status === 401 && refresh) {
+        const nextToken = await refreshAccessToken(refresh);
+        if (nextToken) {
+          refreshed = nextToken;
+          upstreamRes = await sendUpstream(nextToken);
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Upstream unreachable";
+      return NextResponse.json({ detail: `Unable to reach healthcare messaging server: ${msg}` }, { status: 502 });
+    }
+
+    const resHeaders = new Headers();
+    const upstreamType = upstreamRes.headers.get("content-type") || "application/json";
+    resHeaders.set("Content-Type", upstreamType);
+    const disposition = upstreamRes.headers.get("content-disposition");
+    if (disposition) resHeaders.set("Content-Disposition", disposition);
+    const cacheControl = upstreamRes.headers.get("cache-control");
+    if (cacheControl) resHeaders.set("Cache-Control", cacheControl);
+    resHeaders.set("X-Content-Type-Options", "nosniff");
+
+    const buf = await upstreamRes.arrayBuffer();
+    const response = new NextResponse(buf, {
+      status: upstreamRes.status,
+      headers: resHeaders,
     });
+
+    if (refreshed) {
+      response.cookies.set(ACCESS_TOKEN_COOKIE, refreshed, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 2,
+      });
+    }
+    return response;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unexpected proxy error";
+    return NextResponse.json({ detail: `Upload proxy error: ${msg}` }, { status: 500 });
   }
-  return response;
 }
 
 export async function GET(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {

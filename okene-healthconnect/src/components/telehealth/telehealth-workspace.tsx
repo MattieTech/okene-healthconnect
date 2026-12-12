@@ -417,7 +417,7 @@ export function TelehealthWorkspace({
             const err = JSON.parse(xhr.responseText) as { detail?: string };
             setSendError(err.detail || "Could not upload attachment.");
           } catch {
-            setSendError("Could not upload attachment.");
+            setSendError(`Could not upload attachment (error ${xhr.status}).`);
           }
         }
         resolve();
