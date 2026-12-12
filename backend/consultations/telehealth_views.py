@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from django.db import IntegrityError
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, serializers, status
@@ -129,7 +129,7 @@ class TelehealthMessageSerializer(serializers.ModelSerializer):
         ]
 
     def get_attachment_url(self, obj: TelehealthMessage) -> str | None:
-        if not obj.attachment_file:
+        if not obj.attachment_bytes and not obj.attachment_file:
             return None
         return f"/api/v1/consultations/telehealth/{obj.visit_id}/attachments/{obj.id}/"
 
@@ -383,6 +383,7 @@ class TelehealthMessageListCreateView(APIView):
         attachment_name = ""
         attachment_mime = ""
         attachment_size = None
+        attachment_bytes = None
         if uploaded_file:
             if uploaded_file.size > MAX_ATTACHMENT_BYTES:
                 return Response(
@@ -404,6 +405,7 @@ class TelehealthMessageListCreateView(APIView):
             attachment_name = os.path.basename(uploaded_file.name or "attachment")[:255]
             attachment_mime = content_type[:120]
             attachment_size = uploaded_file.size
+            attachment_bytes = uploaded_file.read()
             if mode == "text":
                 mode = "audio_note" if ext in ALLOWED_AUDIO_EXTENSIONS and content_type.startswith("audio/") else "attachment"
 
@@ -422,7 +424,7 @@ class TelehealthMessageListCreateView(APIView):
                 mode=mode,
                 message_text=text,
                 client_message_id=client_message_id,
-                attachment_file=uploaded_file,
+                attachment_bytes=attachment_bytes,
                 attachment_name=attachment_name,
                 attachment_mime=attachment_mime,
                 attachment_size=attachment_size,
@@ -456,17 +458,24 @@ class TelehealthAttachmentDownloadView(APIView):
             return Response({"detail": "Not authorised to access this attachment."}, status=status.HTTP_403_FORBIDDEN)
 
         msg = get_object_or_404(TelehealthMessage, id=message_id, visit=visit)
-        if not msg.attachment_file:
+        if not msg.attachment_bytes and not msg.attachment_file:
             return Response({"detail": "Attachment not found."}, status=status.HTTP_404_NOT_FOUND)
 
         as_download = request.query_params.get("download") == "1"
         content_type = msg.attachment_mime or "application/octet-stream"
-        resp = FileResponse(
-            msg.attachment_file.open("rb"),
-            content_type=content_type,
-            as_attachment=as_download,
-            filename=msg.attachment_name or "attachment",
-        )
+        filename = (msg.attachment_name or "attachment").replace('"', "")
+        disp_type = "attachment" if as_download else "inline"
+
+        if msg.attachment_bytes:
+            resp = HttpResponse(bytes(msg.attachment_bytes), content_type=content_type)
+            resp["Content-Disposition"] = f'{disp_type}; filename="{filename}"'
+        else:
+            resp = FileResponse(
+                msg.attachment_file.open("rb"),
+                content_type=content_type,
+                as_attachment=as_download,
+                filename=filename,
+            )
         resp["X-Content-Type-Options"] = "nosniff"
         resp["Cache-Control"] = "private, max-age=300"
         return resp

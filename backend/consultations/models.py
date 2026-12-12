@@ -141,6 +141,7 @@ class TelehealthMessage(models.Model):
     client_message_id = models.CharField(max_length=64, null=True, blank=True, db_index=True)
 
     attachment_file = models.FileField(upload_to="telehealth_attachments/%Y/%m/", null=True, blank=True)
+    attachment_bytes = models.BinaryField(null=True, blank=True)
     attachment_name = models.CharField(max_length=255, blank=True, default="")
     attachment_mime = models.CharField(max_length=120, blank=True, default="")
     attachment_size = models.PositiveIntegerField(null=True, blank=True)
