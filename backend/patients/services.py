@@ -47,7 +47,8 @@ def generate_qr_svg_data_uri(qr_token: str) -> str:
     )
     qr.add_data(verify_url)
     qr.make(fit=True)
-    matrix = qr.get_matrix()
+    # qr.modules is the exact N x N matrix without quiet-zone border (unlike get_matrix())
+    matrix = qr.modules
     size = len(matrix)
     border = 4
     total = size + border * 2
