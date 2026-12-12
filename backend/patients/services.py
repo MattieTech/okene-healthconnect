@@ -21,45 +21,45 @@ def _is_finder_module(r: int, c: int, size: int) -> bool:
 
 
 def _finder_svg(x: int, y: int) -> str:
-    """Styled 7x7 finder pattern in Okene berry (#A91F55) & accent (#E83E78)."""
+    """ISO-standard 7x7 finder pattern in high-contrast deep berry (#6E0F35)."""
     return (
-        f'<rect x="{x}" y="{y}" width="7" height="7" rx="1.6" fill="#A91F55"/>'
-        f'<rect x="{x + 1}" y="{y + 1}" width="5" height="5" rx="1.1" fill="#FFFFFF"/>'
-        f'<rect x="{x + 2}" y="{y + 2}" width="3" height="3" rx="0.8" fill="#E83E78"/>'
+        f'<rect x="{x}" y="{y}" width="7" height="7" rx="0.55" fill="#6E0F35"/>'
+        f'<rect x="{x + 1}" y="{y + 1}" width="5" height="5" rx="0.3" fill="#FFFFFF"/>'
+        f'<rect x="{x + 2}" y="{y + 2}" width="3" height="3" rx="0.35" fill="#A91F55"/>'
     )
 
 
 def generate_qr_svg_data_uri(qr_token: str) -> str:
     """
-    Generates a branded, ISO/IEC 18004 compliant SVG QR code with High (30%) error correction,
-    Okene HealthConnect center logo, and a direct verification URL (zero PII stored in QR).
+    Generates a high-contrast, ISO/IEC 18004 compliant SVG QR code with a compact
+    verification URL (`/v/<hex>`), 4-module quiet zone, connected modules, and
+    Okene HealthConnect center logo.
     """
     base_url = os.getenv("FRONTEND_BASE_URL", "https://okenehealthconnect.vercel.app").strip().rstrip("/")
-    verify_url = f"{base_url}/verify-card/{qr_token}"
+    compact_token = str(qr_token).replace("-", "")
+    verify_url = f"{base_url}/v/{compact_token}"
 
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=10,
-        border=2,
+        border=4,
     )
     qr.add_data(verify_url)
     qr.make(fit=True)
     matrix = qr.get_matrix()
     size = len(matrix)
-    border = 2
+    border = 4
     total = size + border * 2
 
-    # Clear a centered square (~22% of matrix) for the Okene HealthConnect logo mark
-    logo_span = max(7, int(size * 0.22))
-    if logo_span % 2 != size % 2:
-        logo_span += 1
+    # Keep center logo compact (~7x7 modules, <5% area) so ERROR_CORRECT_M (15%) scans effortlessly
+    logo_span = 7 if size % 2 == 1 else 6
     logo_start = (size - logo_span) // 2
     logo_end = logo_start + logo_span
 
     parts: list[str] = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total} {total}" shape-rendering="geometricPrecision">',
-        f'<rect width="{total}" height="{total}" rx="2.4" fill="#FFFFFF"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total} {total}" shape-rendering="crispEdges">',
+        f'<rect width="{total}" height="{total}" fill="#FFFFFF"/>',
     ]
 
     # Finder patterns
@@ -67,7 +67,7 @@ def generate_qr_svg_data_uri(qr_token: str) -> str:
     parts.append(_finder_svg(border + size - 7, border))
     parts.append(_finder_svg(border, border + size - 7))
 
-    # Data modules (rounded berry squares, skipping finder patterns & center logo cutout)
+    # Connected full-bleed modules (no gaps between adjacent modules for instant camera lock)
     for r in range(size):
         for c in range(size):
             if not matrix[r][c]:
@@ -77,24 +77,23 @@ def generate_qr_svg_data_uri(qr_token: str) -> str:
             if logo_start <= r < logo_end and logo_start <= c < logo_end:
                 continue
             parts.append(
-                f'<rect x="{border + c + 0.08:.2f}" y="{border + r + 0.08:.2f}" '
-                f'width="0.84" height="0.84" rx="0.24" fill="#A91F55"/>'
+                f'<rect x="{border + c}" y="{border + r}" width="1.03" height="1.03" fill="#6E0F35"/>'
             )
 
     # Center logo badge (white backing + blush rounded square + heart & medical cross)
     lx = border + logo_start
     ly = border + logo_start
-    pad = 0.35
+    pad = 0.45
     bx = lx + pad
     by = ly + pad
     bs = logo_span - pad * 2
-    parts.append(f'<rect x="{lx}" y="{ly}" width="{logo_span}" height="{logo_span}" rx="1.4" fill="#FFFFFF"/>')
-    parts.append(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{bs:.2f}" height="{bs:.2f}" rx="1.2" fill="#FCE7EF" stroke="#F2DDE6" stroke-width="0.2"/>')
+    parts.append(f'<rect x="{lx}" y="{ly}" width="{logo_span}" height="{logo_span}" rx="1.1" fill="#FFFFFF"/>')
+    parts.append(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{bs:.2f}" height="{bs:.2f}" rx="1.0" fill="#FCE7EF" stroke="#E83E78" stroke-width="0.25"/>')
     parts.append(
         f'<g transform="translate({bx:.2f} {by:.2f}) scale({bs / 40:.4f})">'
         '<path d="M20 30.5s-9.5-5.6-9.5-12.4c0-3.2 2.4-5.6 5.4-5.6 1.8 0 3.3.9 4.1 2.2.8-1.3 2.3-2.2 4.1-2.2 3 0 5.4 2.4 5.4 5.6 0 6.8-9.5 12.4-9.5 12.4Z" '
-        'fill="#FFFFFF" stroke="#E83E78" stroke-width="2.4" stroke-linejoin="round"/>'
-        '<path d="M20 17v7M16.5 20.5h7" stroke="#A91F55" stroke-width="2.4" stroke-linecap="round"/>'
+        'fill="#FFFFFF" stroke="#E83E78" stroke-width="2.6" stroke-linejoin="round"/>'
+        '<path d="M20 17v7M16.5 20.5h7" stroke="#A91F55" stroke-width="2.6" stroke-linecap="round"/>'
         "</g>"
     )
     parts.append("</svg>")

@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Printer, ShieldCheck } from "lucide-react";
+import { Check, Copy, Maximize2, Printer, ShieldCheck, X } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import type { PatientEhrRecord } from "@/lib/patients/types";
 
 export function DigitalPatientCard({ record }: { record: PatientEhrRecord }) {
   const [copied, setCopied] = useState(false);
+  const [enlarged, setEnlarged] = useState(false);
   const primaryContact = record.contacts[0];
 
   function copyVerifyLink() {
@@ -99,12 +100,22 @@ export function DigitalPatientCard({ record }: { record: PatientEhrRecord }) {
         </div>
 
         <div className="flex flex-col items-center justify-center rounded-2xl border border-berry/20 bg-soft p-5 sm:col-span-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={record.qr_svg_data_uri}
-            alt={`Scannable Okene HealthConnect QR code for ${record.patient_number}`}
-            className="size-44 rounded-2xl border border-line bg-white p-2 shadow-soft"
-          />
+          <button
+            type="button"
+            onClick={() => setEnlarged(true)}
+            title="Tap to enlarge QR code for scanning"
+            className="group relative cursor-pointer rounded-2xl border border-line bg-white p-2 shadow-soft transition-transform hover:scale-[1.02]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={record.qr_svg_data_uri}
+              alt={`Scannable Okene HealthConnect QR code for ${record.patient_number}`}
+              className="size-52 rounded-xl sm:size-56"
+            />
+            <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-berry print:hidden">
+              <Maximize2 className="size-3" /> Tap to enlarge
+            </span>
+          </button>
           <p className="mt-2.5 text-center text-xs font-bold text-berry">
             Scan to verify at PHC
           </p>
@@ -113,6 +124,40 @@ export function DigitalPatientCard({ record }: { record: PatientEhrRecord }) {
           </p>
         </div>
       </div>
+
+      {enlarged && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Enlarged Patient QR Code"
+          onClick={() => setEnlarged(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex w-full max-w-sm flex-col items-center rounded-3xl bg-white p-6 text-center shadow-lift"
+          >
+            <button
+              type="button"
+              onClick={() => setEnlarged(false)}
+              aria-label="Close enlarged QR code"
+              className="absolute top-3 right-3 inline-flex size-9 cursor-pointer items-center justify-center rounded-full bg-soft text-muted hover:text-berry"
+            >
+              <X className="size-5" />
+            </button>
+            <p className="text-xs font-bold tracking-wide text-berry uppercase">Okene HealthConnect</p>
+            <p className="mt-0.5 text-base font-extrabold text-ink">{record.full_name}</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={record.qr_svg_data_uri}
+              alt={`Large scannable QR code for ${record.patient_number}`}
+              className="mt-4 size-72 rounded-2xl border border-line bg-white p-2"
+            />
+            <p className="mt-3 font-mono text-sm font-bold text-berry">{record.patient_number}</p>
+            <p className="mt-1 text-xs text-muted">Hold your phone steady for the PHC scanner.</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

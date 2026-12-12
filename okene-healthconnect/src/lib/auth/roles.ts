@@ -241,7 +241,7 @@ export function resolvePostLoginDestination(
     const trimmed = rawNext.trim();
     if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
       const pathname = trimmed.split("?")[0]?.split("#")[0] ?? trimmed;
-      if (pathname.startsWith("/verify-card/")) {
+      if (pathname.startsWith("/verify-card/") || pathname.startsWith("/v/")) {
         return trimmed;
       }
       const rule = findProtectedRouteRule(pathname);

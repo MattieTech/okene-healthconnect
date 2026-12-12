@@ -32,8 +32,17 @@ async function fetchPatientByQrToken(qrToken: string): Promise<PatientEhrRecord 
   }
 }
 
+function normalizeUuidToken(raw: string): string {
+  const hex = raw.replace(/-/g, "").toLowerCase();
+  if (/^[0-9a-f]{32}$/.test(hex)) {
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return raw;
+}
+
 async function VerifyCardContent({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+  const { token: rawToken } = await params;
+  const token = normalizeUuidToken(rawToken);
   const profile = await getCurrentAuthenticatedProfile();
 
   if (!profile) {

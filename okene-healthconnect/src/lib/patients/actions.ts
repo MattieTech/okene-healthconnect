@@ -132,7 +132,12 @@ export async function lookupPatientByQrAction(
 
   const rawInput = getStr(formData, "qr_token");
   const uuidMatch = rawInput.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-  const rawQr = uuidMatch ? uuidMatch[0] : "";
+  const hexMatch = !uuidMatch ? rawInput.match(/\b([0-9a-f]{32})\b/i) : null;
+  const rawQr = uuidMatch
+    ? uuidMatch[0]
+    : hexMatch
+      ? `${hexMatch[1].slice(0, 8)}-${hexMatch[1].slice(8, 12)}-${hexMatch[1].slice(12, 16)}-${hexMatch[1].slice(16, 20)}-${hexMatch[1].slice(20)}`
+      : "";
   if (!rawQr) {
     return {
       status: "error",
