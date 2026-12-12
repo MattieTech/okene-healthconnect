@@ -31,7 +31,7 @@ export function QrLookupBar() {
           <input
             type="text"
             name="qr_token"
-            placeholder="Scan or paste opaque QR UUID (e.g. 550e8400-e29b-41d4-...)"
+            placeholder="Scan QR card or paste verification link..."
             required
             className="h-11 flex-1 rounded-xl border border-line bg-warm px-3.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-muted focus:border-accent focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent/20"
           />

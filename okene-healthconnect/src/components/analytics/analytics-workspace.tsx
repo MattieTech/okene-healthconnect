@@ -121,16 +121,36 @@ function AlertReviewCard({
   );
 }
 
+const THRESHOLD_LABELS: Record<string, { label: string; unit: string }> = {
+  missed_threshold: { label: "Missed visits before alert", unit: "visits" },
+  grace_days: { label: "Grace period after due date", unit: "days" },
+  systolic_min: { label: "High Systolic BP (top number)", unit: "mmHg" },
+  diastolic_min: { label: "High Diastolic BP (bottom number)", unit: "mmHg" },
+  days_to_stockout_warning: { label: "Warning days before stock runs out", unit: "days" },
+};
+
+function formatThresholdLabel(key: string): { label: string; unit: string } {
+  if (THRESHOLD_LABELS[key]) return THRESHOLD_LABELS[key];
+  const readable = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return { label: readable, unit: "" };
+}
+
 function RuleConfigRow({ rule }: { rule: RecommendationRuleItem }) {
   const [state, action, pending] = useActionState(updateRuleConfigAction, { status: "idle" });
+  const [values, setValues] = useState<Record<string, number | string | boolean>>(() => ({
+    ...rule.threshold_config,
+  }));
+
+  const entries = Object.entries(values);
+
   return (
     <form action={action} className="rounded-2xl border border-line bg-warm/50 p-4 text-xs">
       <input type="hidden" name="rule_code" value={rule.code} />
+      <input type="hidden" name="threshold_json" value={JSON.stringify(values)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="font-bold text-berry">{rule.code}</span> ·{" "}
-          <span className="font-bold text-ink">{rule.name}</span>
-          <p className="text-muted">
+          <span className="text-sm font-bold text-ink">{rule.name}</span>
+          <p className="mt-0.5 text-muted">
             {rule.category_label} · Approved by: {rule.approved_by_role}
           </p>
         </div>
@@ -146,24 +166,46 @@ function RuleConfigRow({ rule }: { rule: RecommendationRuleItem }) {
         </p>
       )}
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-3">
-        <input
-          name="threshold_json"
-          defaultValue={JSON.stringify(rule.threshold_config)}
-          className="h-9 rounded-xl border border-line bg-white px-3 font-mono text-[11px]"
-        />
-        <input
-          name="approved_by_role"
-          defaultValue={rule.approved_by_role}
-          className="h-9 rounded-xl border border-line bg-white px-3 text-xs"
-        />
-        <button
-          type="submit"
-          disabled={pending}
-          className="h-9 rounded-full border border-line bg-white px-4 font-bold text-berry hover:bg-blush"
-        >
-          {pending ? "Updating..." : "Save Threshold"}
-        </button>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {entries.map(([key, val]) => {
+          const meta = formatThresholdLabel(key);
+          return (
+            <label key={key} className="block">
+              <span className="block text-[11px] font-semibold text-muted">{meta.label}</span>
+              <div className="mt-1 flex items-center gap-1.5">
+                <input
+                  type="number"
+                  value={typeof val === "boolean" ? (val ? 1 : 0) : val}
+                  onChange={(e) => {
+                    const num = e.target.value === "" ? "" : Number(e.target.value);
+                    setValues((prev) => ({ ...prev, [key]: num }));
+                  }}
+                  className="h-9 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink focus:border-berry focus:outline-none"
+                />
+                {meta.unit && <span className="shrink-0 text-[11px] font-medium text-muted">{meta.unit}</span>}
+              </div>
+            </label>
+          );
+        })}
+
+        <label className="block">
+          <span className="block text-[11px] font-semibold text-muted">Reviewed / Approved By</span>
+          <input
+            name="approved_by_role"
+            defaultValue={rule.approved_by_role}
+            className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-xs text-ink focus:border-berry focus:outline-none"
+          />
+        </label>
+
+        <div className="flex items-end">
+          <button
+            type="submit"
+            disabled={pending}
+            className="h-9 w-full cursor-pointer rounded-full border border-line bg-white px-4 font-bold text-berry transition-colors hover:bg-blush sm:w-auto"
+          >
+            {pending ? "Saving…" : "Save Settings"}
+          </button>
+        </div>
       </div>
     </form>
   );
@@ -220,7 +262,7 @@ export function AnalyticsWorkspace({
           }`}
         >
           <BrainCircuit className="size-4" aria-hidden="true" />
-          <span>Preventive Recommendation Engine ({alerts?.open_count ?? 0} open)</span>
+          <span>Patient Follow-Up Alerts ({alerts?.open_count ?? 0} open)</span>
         </button>
         <button
           type="button"
@@ -230,7 +272,7 @@ export function AnalyticsWorkspace({
           }`}
         >
           <Activity className="size-4" aria-hidden="true" />
-          <span>Predictive Stock-Out &amp; ML Gate</span>
+          <span>Medicine Stock Forecast</span>
         </button>
       </div>
 
@@ -353,11 +395,11 @@ export function AnalyticsWorkspace({
                 <ShieldCheck className="mt-0.5 size-5 shrink-0 text-berry" aria-hidden="true" />
                 <div className="text-xs">
                   <p className="font-bold text-ink">
-                    Clinician-Governed Preventive Recommendation Engine (Non-Diagnostic)
+                    Automatic Patient Care Alerts (For Doctor &amp; Nurse Review)
                   </p>
                   <p className="text-muted">
-                    Flags observable threshold triggers (ANC BP, Immunisation defaulters, HTN adherence, Missed visits,
-                    Drug stock) for human clinical review. Never autonomously diagnoses patients.
+                    Highlights patients who need attention (high blood pressure in pregnancy or hypertension, missed
+                    clinic visits, overdue child vaccinations, or low medicine stock). Always reviewed by a clinician.
                   </p>
                 </div>
               </div>
@@ -369,7 +411,7 @@ export function AnalyticsWorkspace({
                     className="inline-flex h-9 items-center gap-1.5 rounded-full bg-berry px-4 text-xs font-bold text-white"
                   >
                     <Play className="size-3.5" aria-hidden="true" />
-                    <span>{evalPending ? "Evaluating..." : "Run Preventive Sweep"}</span>
+                    <span>{evalPending ? "Checking..." : "Check for New Alerts"}</span>
                   </button>
                 </form>
               )}
@@ -402,7 +444,7 @@ export function AnalyticsWorkspace({
             <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="size-5 text-berry" aria-hidden="true" />
-                <h2 className="text-base font-bold text-ink">Configurable Clinical Threshold Rules</h2>
+                <h2 className="text-base font-bold text-ink">Alert Settings (Clinical Thresholds)</h2>
               </div>
               <div className="mt-4 space-y-3">
                 {rules.map((r) => (
@@ -483,7 +525,7 @@ export function AnalyticsWorkspace({
                         {s.drug_name} <span className="font-normal text-muted">(Batch {s.batch_number})</span>
                       </p>
                       <p className="text-muted">
-                        {s.facility_name} · On hand: {s.quantity_on_hand} units · Daily velocity:{" "}
+                        {s.facility_name} · On hand: {s.quantity_on_hand} units · Average daily use:{" "}
                         {s.daily_consumption_rate} units/day
                       </p>
                     </div>

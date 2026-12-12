@@ -130,12 +130,13 @@ export async function lookupPatientByQrAction(
   const token = await getTokenOrThrow();
   if (!token) return { status: "error", message: "Your session has expired. Please sign in again." };
 
-  const rawQr = getStr(formData, "qr_token");
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (!uuidRegex.test(rawQr)) {
+  const rawInput = getStr(formData, "qr_token");
+  const uuidMatch = rawInput.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  const rawQr = uuidMatch ? uuidMatch[0] : "";
+  if (!rawQr) {
     return {
       status: "error",
-      message: "Enter or scan a valid Okene HealthConnect QR UUID token from the patient's Digital Card.",
+      message: "Scan a valid Okene HealthConnect QR card or paste its verification link.",
     };
   }
 

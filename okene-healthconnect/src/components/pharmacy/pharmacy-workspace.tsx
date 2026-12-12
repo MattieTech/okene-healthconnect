@@ -69,7 +69,7 @@ function DispenseLineControl({
             className="h-8 flex-1 rounded-lg border border-line bg-warm px-2.5"
           />
           <button type="submit" disabled={pending} className="h-8 cursor-pointer rounded-full bg-accent px-4 font-semibold text-white">
-            {pending ? "Dispensing FEFO…" : "Confirm FEFO Dispense"}
+            {pending ? "Dispensing…" : "Confirm Dispense (Earliest Expiry)"}
           </button>
         </form>
       )}
@@ -299,7 +299,7 @@ export function PharmacyWorkspace({
       {/* Batch Inventory Table */}
       {batches.length > 0 && (
         <section className="rounded-3xl border border-line bg-white p-6 shadow-soft">
-          <h2 className="text-lg font-bold text-ink">Batch Inventory (Ordered by FEFO Expiry)</h2>
+          <h2 className="text-lg font-bold text-ink">Batch Inventory (Ordered by Earliest Expiry)</h2>
           <div className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line">
             {batches.map((b) => (
               <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 bg-white p-4 text-xs">

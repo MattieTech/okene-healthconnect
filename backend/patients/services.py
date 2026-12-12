@@ -1,11 +1,10 @@
 import base64
-import io
+import os
 import time
 from datetime import date
 from typing import Any
 
 import qrcode
-import qrcode.image.svg
 from django.db.models import Q
 
 from audit.models import WorkflowTiming
@@ -13,23 +12,95 @@ from authentication.models import normalize_nigerian_phone
 from .models import Patient
 
 
+def _is_finder_module(r: int, c: int, size: int) -> bool:
+    return (
+        (r < 7 and c < 7)
+        or (r < 7 and c >= size - 7)
+        or (r >= size - 7 and c < 7)
+    )
+
+
+def _finder_svg(x: int, y: int) -> str:
+    """Styled 7x7 finder pattern in Okene berry (#A91F55) & accent (#E83E78)."""
+    return (
+        f'<rect x="{x}" y="{y}" width="7" height="7" rx="1.6" fill="#A91F55"/>'
+        f'<rect x="{x + 1}" y="{y + 1}" width="5" height="5" rx="1.1" fill="#FFFFFF"/>'
+        f'<rect x="{x + 2}" y="{y + 2}" width="3" height="3" rx="0.8" fill="#E83E78"/>'
+    )
+
+
 def generate_qr_svg_data_uri(qr_token: str) -> str:
     """
-    Generates an ISO/IEC 18004 compliant SVG QR code encoding ONLY the opaque UUID token.
-    Never embeds PII, patient names, or clinical information (HOD Section 5.3).
+    Generates a branded, ISO/IEC 18004 compliant SVG QR code with High (30%) error correction,
+    Okene HealthConnect center logo, and a direct verification URL (zero PII stored in QR).
     """
+    base_url = os.getenv("FRONTEND_BASE_URL", "https://okenehealthconnect.vercel.app").strip().rstrip("/")
+    verify_url = f"{base_url}/verify-card/{qr_token}"
+
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
-        box_size=8,
+        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        box_size=10,
         border=2,
     )
-    qr.add_data(str(qr_token))
+    qr.add_data(verify_url)
     qr.make(fit=True)
-    img = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage)
-    buf = io.BytesIO()
-    img.save(buf)
-    encoded = base64.b64encode(buf.getvalue()).decode("ascii")
+    matrix = qr.get_matrix()
+    size = len(matrix)
+    border = 2
+    total = size + border * 2
+
+    # Clear a centered square (~22% of matrix) for the Okene HealthConnect logo mark
+    logo_span = max(7, int(size * 0.22))
+    if logo_span % 2 != size % 2:
+        logo_span += 1
+    logo_start = (size - logo_span) // 2
+    logo_end = logo_start + logo_span
+
+    parts: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total} {total}" shape-rendering="geometricPrecision">',
+        f'<rect width="{total}" height="{total}" rx="2.4" fill="#FFFFFF"/>',
+    ]
+
+    # Finder patterns
+    parts.append(_finder_svg(border, border))
+    parts.append(_finder_svg(border + size - 7, border))
+    parts.append(_finder_svg(border, border + size - 7))
+
+    # Data modules (rounded berry squares, skipping finder patterns & center logo cutout)
+    for r in range(size):
+        for c in range(size):
+            if not matrix[r][c]:
+                continue
+            if _is_finder_module(r, c, size):
+                continue
+            if logo_start <= r < logo_end and logo_start <= c < logo_end:
+                continue
+            parts.append(
+                f'<rect x="{border + c + 0.08:.2f}" y="{border + r + 0.08:.2f}" '
+                f'width="0.84" height="0.84" rx="0.24" fill="#A91F55"/>'
+            )
+
+    # Center logo badge (white backing + blush rounded square + heart & medical cross)
+    lx = border + logo_start
+    ly = border + logo_start
+    pad = 0.35
+    bx = lx + pad
+    by = ly + pad
+    bs = logo_span - pad * 2
+    parts.append(f'<rect x="{lx}" y="{ly}" width="{logo_span}" height="{logo_span}" rx="1.4" fill="#FFFFFF"/>')
+    parts.append(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{bs:.2f}" height="{bs:.2f}" rx="1.2" fill="#FCE7EF" stroke="#F2DDE6" stroke-width="0.2"/>')
+    parts.append(
+        f'<g transform="translate({bx:.2f} {by:.2f}) scale({bs / 40:.4f})">'
+        '<path d="M20 30.5s-9.5-5.6-9.5-12.4c0-3.2 2.4-5.6 5.4-5.6 1.8 0 3.3.9 4.1 2.2.8-1.3 2.3-2.2 4.1-2.2 3 0 5.4 2.4 5.4 5.6 0 6.8-9.5 12.4-9.5 12.4Z" '
+        'fill="#FFFFFF" stroke="#E83E78" stroke-width="2.4" stroke-linejoin="round"/>'
+        '<path d="M20 17v7M16.5 20.5h7" stroke="#A91F55" stroke-width="2.4" stroke-linecap="round"/>'
+        "</g>"
+    )
+    parts.append("</svg>")
+
+    svg_bytes = "".join(parts).encode("utf-8")
+    encoded = base64.b64encode(svg_bytes).decode("ascii")
     return f"data:image/svg+xml;base64,{encoded}"
 
 

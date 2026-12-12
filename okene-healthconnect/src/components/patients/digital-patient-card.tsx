@@ -9,8 +9,9 @@ export function DigitalPatientCard({ record }: { record: PatientEhrRecord }) {
   const [copied, setCopied] = useState(false);
   const primaryContact = record.contacts[0];
 
-  function copyQrToken() {
-    void navigator.clipboard?.writeText(record.qr_token);
+  function copyVerifyLink() {
+    const url = `${window.location.origin}/verify-card/${record.qr_token}`;
+    void navigator.clipboard?.writeText(url);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   }
@@ -33,11 +34,11 @@ export function DigitalPatientCard({ record }: { record: PatientEhrRecord }) {
         <div className="flex items-center gap-2 print:hidden">
           <button
             type="button"
-            onClick={copyQrToken}
+            onClick={copyVerifyLink}
             className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3.5 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:bg-soft hover:text-berry"
           >
             {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
-            {copied ? "Token Copied" : "Copy QR Token"}
+            {copied ? "Link Copied" : "Copy Verify Link"}
           </button>
           <button
             type="button"
@@ -93,19 +94,22 @@ export function DigitalPatientCard({ record }: { record: PatientEhrRecord }) {
 
           <p className="flex items-center gap-1.5 text-[0.72rem] text-muted">
             <ShieldCheck className="size-3.5 shrink-0 text-berry" aria-hidden="true" />
-            Privacy-safe QR code: embeds an opaque random UUID token only (zero medical data stored in QR).
+            Privacy-safe QR card: contains only a secure verification link (no personal or medical details stored).
           </p>
         </div>
 
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-soft p-4 sm:col-span-4">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-berry/20 bg-soft p-5 sm:col-span-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={record.qr_svg_data_uri}
             alt={`Scannable Okene HealthConnect QR code for ${record.patient_number}`}
-            className="size-36 rounded-xl bg-white p-2 shadow-soft"
+            className="size-44 rounded-2xl border border-line bg-white p-2 shadow-soft"
           />
-          <p className="mt-2 text-center font-mono text-[0.65rem] break-all text-muted">
-            {record.qr_token}
+          <p className="mt-2.5 text-center text-xs font-bold text-berry">
+            Scan to verify at PHC
+          </p>
+          <p className="mt-0.5 text-center font-mono text-[11px] font-semibold text-muted">
+            {record.patient_number}
           </p>
         </div>
       </div>

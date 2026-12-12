@@ -236,7 +236,7 @@ export function OfflineSyncWorkspace({ userId, initialDevices }: OfflineSyncWork
               type="password"
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
-              placeholder="Vault passphrase (min 6 chars)"
+              placeholder="Device PIN or passphrase (min 6 chars)"
               required
               className="h-10 min-w-64 flex-1 rounded-2xl border border-line bg-soft/50 px-4 text-xs text-ink"
             />
@@ -245,7 +245,7 @@ export function OfflineSyncWorkspace({ userId, initialDevices }: OfflineSyncWork
               className="inline-flex h-10 items-center gap-2 rounded-full bg-berry px-5 text-xs font-bold text-white"
             >
               <KeyRound className="size-4" aria-hidden="true" />
-              <span>Unlock Local Vault</span>
+              <span>Unlock Offline Storage</span>
             </button>
           </form>
         </section>
