@@ -8,6 +8,7 @@ from .views import (
     VitalSignListAndCreateView,
 )
 from .telehealth_views import (
+    IncomingCallsAPIView,
     TelehealthAttachmentDownloadView,
     TelehealthCallDetailSignalView,
     TelehealthCallListCreateView,
@@ -23,6 +24,7 @@ urlpatterns = [
     path("chronic-monitoring/<uuid:patient_id>/", ChronicMonitoringView.as_view(), name="chronic-monitoring"),
     path("drugs/", EssentialDrugFormularyView.as_view(), name="essential-drug-formulary"),
     path("telehealth/", TelehealthSessionListCreateView.as_view(), name="telehealth-sessions"),
+    path("telehealth/incoming-calls/", IncomingCallsAPIView.as_view(), name="telehealth-incoming-calls"),
     path("telehealth/<uuid:visit_id>/messages/", TelehealthMessageListCreateView.as_view(), name="telehealth-messages"),
     path(
         "telehealth/<uuid:visit_id>/attachments/<uuid:message_id>/",

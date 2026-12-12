@@ -56,8 +56,11 @@ class ReferralReadSerializer(serializers.ModelSerializer):
             "pre_referral_treatment",
             "status",
             "status_label",
+            "rejection_reason",
             "referred_at",
+            "accepted_at",
             "attended_at",
+            "closed_at",
             "counter_referral",
         ]
 
@@ -83,7 +86,19 @@ class ReferralCreateSerializer(serializers.Serializer):
 
 
 class ReferralStatusSerializer(serializers.Serializer):
-    status = serializers.ChoiceField(choices=["acknowledged", "patient_attended", "did_not_attend"])
+    status = serializers.ChoiceField(
+        choices=[
+            "issued",
+            "acknowledged",
+            "accepted",
+            "rejected",
+            "patient_attended",
+            "treatment_completed",
+            "did_not_attend",
+            "closed",
+        ]
+    )
+    rejection_reason = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class CounterReferralCreateSerializer(serializers.Serializer):

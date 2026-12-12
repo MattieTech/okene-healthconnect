@@ -127,7 +127,7 @@ export type WorkspaceOverviewData = {
     genotype: string;
     preferred_language: string;
   } | null;
-  metrics: { label: string; value: number; hint: string }[];
+  metrics: { label: string; value: number; hint: string; href?: string }[];
   audit_integrity?: {
     valid: boolean;
     checked_records: number;

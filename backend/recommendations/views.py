@@ -5,6 +5,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from audit.services import record_audit_event
+from authentication.models import User, UserRole
+from notifications.services import dispatch_event_notification
+from patients.models import Patient
 from recommendations.models import FollowUpTask, PreventiveAlert, RecommendationRule
 from recommendations.services import evaluate_ml_and_predictive_stock, run_preventive_rule_engine
 
@@ -216,3 +219,233 @@ class MlReadinessView(APIView):
             return Response({"detail": "Role cannot view predictive analytics."}, status=status.HTTP_403_FORBIDDEN)
         facility_id = None if request.user.role in {"lga_supervisor", "system_admin"} else request.user.facility_id
         return Response(evaluate_ml_and_predictive_stock(facility_id))
+
+
+class FollowUpTaskSerializer(serializers.ModelSerializer):
+    patient_name = serializers.CharField(source="patient.full_name", read_only=True)
+    patient_number = serializers.CharField(source="patient.patient_number", read_only=True)
+    assigned_to_name = serializers.SerializerMethodField()
+    task_type_label = serializers.CharField(source="get_task_type_display", read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    is_overdue = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FollowUpTask
+        fields = [
+            "id",
+            "patient",
+            "patient_name",
+            "patient_number",
+            "facility",
+            "assigned_to",
+            "assigned_to_name",
+            "task_type",
+            "task_type_label",
+            "priority",
+            "reason",
+            "due_date",
+            "status",
+            "status_label",
+            "outcome_notes",
+            "is_overdue",
+            "completed_at",
+            "created_at",
+        ]
+
+    def get_assigned_to_name(self, obj: FollowUpTask) -> str:
+        return obj.assigned_to.full_name if obj.assigned_to else "Unassigned"
+
+    def get_is_overdue(self, obj: FollowUpTask) -> bool:
+        from datetime import date as _date
+
+        due = obj.due_date
+        if isinstance(due, str):
+            try:
+                due = _date.fromisoformat(due)
+            except ValueError:
+                return False
+        return obj.status in ("pending", "in_progress") and due < timezone.localdate()
+
+
+class FollowUpTaskListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        if user.role == UserRole.PATIENT:
+            qs = FollowUpTask.objects.filter(patient__portal_user=user).select_related("patient", "assigned_to")
+        elif user.role in {"lga_supervisor", "system_admin"}:
+            qs = FollowUpTask.objects.all()
+            return Response(
+                {
+                    "deidentified_mode": True,
+                    "pending_count": qs.filter(status__in=["pending", "in_progress"]).count(),
+                    "overdue_count": qs.filter(status__in=["pending", "in_progress"], due_date__lt=timezone.localdate()).count(),
+                    "completed_count": qs.filter(status="completed").count(),
+                    "results": [],
+                }
+            )
+        elif user.role in REC_READ_ROLES and user.facility_id:
+            qs = FollowUpTask.objects.filter(facility_id=user.facility_id).select_related("patient", "assigned_to")
+        else:
+            return Response({"detail": "Role cannot view follow-up tasks."}, status=status.HTTP_403_FORBIDDEN)
+
+        status_f = request.query_params.get("status", "").strip()
+        if status_f:
+            qs = qs.filter(status=status_f)
+        patient_id = request.query_params.get("patient_id", "").strip()
+        if patient_id:
+            qs = qs.filter(patient_id=patient_id)
+        if request.query_params.get("overdue") == "1":
+            qs = qs.filter(status__in=["pending", "in_progress"], due_date__lt=timezone.localdate())
+
+        today = timezone.localdate()
+        return Response(
+            {
+                "deidentified_mode": False,
+                "pending_count": qs.filter(status__in=["pending", "in_progress"]).count(),
+                "overdue_count": qs.filter(status__in=["pending", "in_progress"], due_date__lt=today).count(),
+                "completed_count": qs.filter(status="completed").count(),
+                "results": FollowUpTaskSerializer(qs[:80], many=True).data,
+            }
+        )
+
+    def post(self, request):
+        user = request.user
+        if user.role not in {"clinician", "nurse_midwife", "chw", "pharmacist", "phc_admin"} or not user.facility_id:
+            return Response({"detail": "Insufficient permissions to schedule follow-up."}, status=status.HTTP_403_FORBIDDEN)
+
+        patient_id = str(request.data.get("patient_id", "")).strip()
+        patient = get_object_or_404(Patient, id=patient_id, primary_facility_id=user.facility_id, is_active=True)
+
+        task_type = str(request.data.get("task_type", "chronic_disease_review")).strip()
+        valid_types = {c[0] for c in FollowUpTask.TASK_TYPES}
+        if task_type not in valid_types:
+            task_type = "chronic_disease_review"
+
+        priority = str(request.data.get("priority", "normal")).strip()
+        if priority not in {"high", "normal", "low"}:
+            priority = "normal"
+
+        reason = str(request.data.get("reason", "")).strip()
+        due_date = str(request.data.get("due_date", "")).strip() or str(timezone.localdate())
+        if not reason:
+            return Response({"detail": "reason is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        assigned_to = None
+        assigned_to_id = str(request.data.get("assigned_to", "")).strip()
+        if assigned_to_id:
+            assigned_to = User.objects.filter(id=assigned_to_id, facility_id=user.facility_id, is_active=True).first()
+
+        task = FollowUpTask.objects.create(
+            patient=patient,
+            facility_id=user.facility_id,
+            assigned_to=assigned_to,
+            task_type=task_type,
+            priority=priority,
+            reason=reason,
+            due_date=due_date,
+        )
+
+        if patient.portal_user:
+            dispatch_event_notification(
+                notification_type="follow_up_scheduled",
+                subject="Care Follow-Up Reminder Scheduled",
+                message=f"A follow-up ({task.get_task_type_display()}) is scheduled for {task.due_date}: {reason}",
+                recipient_user=patient.portal_user,
+                patient=patient,
+                action_url="/patient/appointments",
+                dedup_key=f"followup:{task.id}:patient",
+                send_sms=bool(patient.phone),
+            )
+        if assigned_to and assigned_to.id != user.id:
+            dispatch_event_notification(
+                notification_type="follow_up_assigned",
+                subject=f"Follow-Up Assigned: {patient.full_name}",
+                message=f"You were assigned a {priority} priority follow-up due {task.due_date}: {reason}",
+                recipient_user=assigned_to,
+                patient=patient,
+                action_url="/analytics",
+                dedup_key=f"followup:{task.id}:staff:{assigned_to.id}",
+            )
+
+        record_audit_event(
+            actor=user,
+            action="FOLLOWUP_TASK_CREATED",
+            entity_type="FollowUpTask",
+            entity_id=str(task.id),
+            request=request,
+            details={"patient_number": patient.patient_number, "due_date": str(task.due_date)},
+        )
+        return Response(FollowUpTaskSerializer(task).data, status=status.HTTP_201_CREATED)
+
+
+class FollowUpTaskDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, pk):
+        user = request.user
+        if user.role not in {"clinician", "nurse_midwife", "chw", "pharmacist", "phc_admin"} or not user.facility_id:
+            return Response({"detail": "Insufficient permissions to update follow-up."}, status=status.HTTP_403_FORBIDDEN)
+
+        task = get_object_or_404(
+            FollowUpTask.objects.select_related("patient", "assigned_to"), id=pk, facility_id=user.facility_id
+        )
+        changed = []
+
+        if "status" in request.data and request.data["status"] in {"pending", "in_progress", "completed", "unreachable"}:
+            task.status = request.data["status"]
+            changed.append("status")
+            if task.status == "completed" and not task.completed_at:
+                task.completed_at = timezone.now()
+                changed.append("completed_at")
+
+        if "due_date" in request.data and str(request.data["due_date"]).strip():
+            task.due_date = str(request.data["due_date"]).strip()
+            changed.append("due_date")
+
+        if "priority" in request.data and request.data["priority"] in {"high", "normal", "low"}:
+            task.priority = request.data["priority"]
+            changed.append("priority")
+
+        if "outcome_notes" in request.data:
+            task.outcome_notes = str(request.data["outcome_notes"]).strip()
+            changed.append("outcome_notes")
+
+        if "assigned_to" in request.data:
+            aid = str(request.data["assigned_to"] or "").strip()
+            task.assigned_to = (
+                User.objects.filter(id=aid, facility_id=user.facility_id, is_active=True).first() if aid else None
+            )
+            changed.append("assigned_to")
+
+        if request.data.get("escalate"):
+            task.priority = "high"
+            if "priority" not in changed:
+                changed.append("priority")
+            clinicians = User.objects.filter(
+                facility_id=user.facility_id, role__in=[UserRole.CLINICIAN, UserRole.PHC_ADMIN], is_active=True
+            )[:5]
+            for c in clinicians:
+                dispatch_event_notification(
+                    notification_type="follow_up_escalated",
+                    subject=f"Escalated Overdue Follow-Up: {task.patient.full_name}",
+                    message=f"Follow-up ({task.get_task_type_display()}) due {task.due_date} was escalated: {task.reason}",
+                    recipient_user=c,
+                    patient=task.patient,
+                    action_url="/analytics",
+                    dedup_key=f"followup:{task.id}:escalate:{c.id}",
+                )
+
+        if changed:
+            task.save(update_fields=changed)
+
+        record_audit_event(
+            actor=user,
+            action="FOLLOWUP_TASK_UPDATED",
+            entity_type="FollowUpTask",
+            entity_id=str(task.id),
+            request=request,
+            details={"changed": changed, "status": task.status},
+        )
+        return Response(FollowUpTaskSerializer(task).data)

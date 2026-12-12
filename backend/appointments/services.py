@@ -84,23 +84,22 @@ def compute_queue_stats(facility, day: date) -> dict[str, Any]:
 
 
 def queue_appointment_notification(*, appointment: Appointment, event_type: str, message_en: str, message_ebira: str = "") -> None:
+    from notifications.services import dispatch_event_notification
+
     patient = appointment.patient
     lang = patient.preferred_language if patient.preferred_language in ("en", "ebira") else "en"
     body = message_ebira if (lang == "ebira" and message_ebira) else message_en
-    has_sms_consent = PatientConsent.objects.filter(
-        patient=patient, consent_type="sms_and_voice_reminders", granted=True
-    ).exists()
-    channel = "sms" if (has_sms_consent and patient.phone) else "in_app"
-    Notification.objects.create(
-        patient=patient,
-        recipient_user=patient.portal_user,
-        channel=channel,
-        language=lang,
+    dispatch_event_notification(
         notification_type=event_type,
         subject=f"Okene HealthConnect · {appointment.service.name}",
         message=body,
-        delivery_status="sent" if channel == "in_app" else "queued",
-        sent_at=timezone.now() if channel == "in_app" else None,
+        recipient_user=patient.portal_user,
+        patient=patient,
+        action_url="/patient/appointments",
+        dedup_key=f"apt:{appointment.id}:{event_type}",
+        language=lang,
+        send_email=bool(patient.email),
+        send_sms=bool(patient.phone),
     )
 
 

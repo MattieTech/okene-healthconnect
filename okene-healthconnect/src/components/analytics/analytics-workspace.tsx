@@ -13,23 +13,30 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import {
+  createFollowUpAction,
   evaluateRulesAction,
   reviewAlertAction,
+  updateFollowUpAction,
   updateRuleConfigAction,
 } from "@/lib/analytics/actions";
 import type {
+  FollowUpTaskItem,
+  FollowUpTasksResponse,
   MlReadinessResponse,
   OperationalReportResponse,
   PreventiveAlertItem,
   PreventiveAlertsResponse,
   RecommendationRuleItem,
 } from "@/lib/analytics/types";
+import type { PatientListItem } from "@/lib/patients/types";
 
 type AnalyticsWorkspaceProps = {
   rules: RecommendationRuleItem[];
   alerts: PreventiveAlertsResponse | null;
   mlReadiness: MlReadinessResponse | null;
   report: OperationalReportResponse | null;
+  followUps: FollowUpTasksResponse | null;
+  patients: PatientListItem[];
   activePeriod: "daily" | "weekly" | "monthly" | "quarterly";
   canConfigureRules: boolean;
   canEvaluateOrReview: boolean;
@@ -211,17 +218,117 @@ function RuleConfigRow({ rule }: { rule: RecommendationRuleItem }) {
   );
 }
 
+function FollowUpTaskRow({
+  task,
+  canManage,
+}: {
+  task: FollowUpTaskItem;
+  canManage: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(updateFollowUpAction, { status: "idle" });
+
+  return (
+    <article className="rounded-2xl border border-line bg-warm/60 p-4 text-xs">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                task.is_overdue
+                  ? "bg-rose-100 text-rose-700"
+                  : task.priority === "high"
+                    ? "bg-amber-100 text-amber-800"
+                    : "bg-blush text-berry"
+              }`}
+            >
+              {task.is_overdue ? "OVERDUE" : task.priority}
+            </span>
+            <h3 className="text-sm font-bold text-ink">
+              {task.patient_name} ({task.patient_number})
+            </h3>
+            <span className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[11px]">
+              {task.status_label}
+            </span>
+          </div>
+          <p className="mt-1 text-muted">
+            {task.task_type_label} · Due: <span className="font-semibold text-ink">{task.due_date}</span> · Assigned:{" "}
+            {task.assigned_to_name}
+          </p>
+          <p className="mt-1 text-ink">{task.reason}</p>
+          {task.outcome_notes && (
+            <p className="mt-1 text-emerald-800">
+              <span className="font-semibold">Outcome:</span> {task.outcome_notes}
+            </p>
+          )}
+        </div>
+
+        {canManage && task.status !== "completed" && (
+          <button
+            type="button"
+            onClick={() => setOpen((prev) => !prev)}
+            className="h-8 rounded-full border border-line bg-white px-3 text-xs font-semibold text-berry hover:bg-blush"
+          >
+            {open ? "Close" : "Manage Task"}
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <form action={action} className="mt-3 space-y-2 rounded-2xl border border-line bg-white p-3">
+          <input type="hidden" name="followup_id" value={task.id} />
+          {state.status !== "idle" && state.message && (
+            <p className="text-xs font-semibold text-berry">{state.message}</p>
+          )}
+          <div className="grid gap-2 sm:grid-cols-3">
+            <select name="status" defaultValue={task.status} className="h-9 rounded-xl border border-line px-3">
+              <option value="pending">Pending</option>
+              <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
+              <option value="unreachable">Patient Unreachable</option>
+            </select>
+            <input
+              type="date"
+              name="due_date"
+              defaultValue={task.due_date}
+              className="h-9 rounded-xl border border-line px-3"
+            />
+            <label className="inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-xs font-semibold">
+              <input type="checkbox" name="escalate" value="1" className="accent-berry" />
+              Escalate to Clinician
+            </label>
+          </div>
+          <input
+            name="outcome_notes"
+            defaultValue={task.outcome_notes}
+            placeholder="Record follow-up outcome, medication adherence, or rescheduling notes..."
+            className="h-9 w-full rounded-xl border border-line px-3"
+          />
+          <div className="flex justify-end">
+            <button type="submit" disabled={pending} className="h-8 rounded-full bg-berry px-4 font-bold text-white">
+              {pending ? "Saving..." : "Save Follow-Up"}
+            </button>
+          </div>
+        </form>
+      )}
+    </article>
+  );
+}
+
 export function AnalyticsWorkspace({
   rules,
   alerts,
   mlReadiness,
   report,
+  followUps,
+  patients,
   activePeriod,
   canConfigureRules,
   canEvaluateOrReview,
 }: AnalyticsWorkspaceProps) {
-  const [tab, setTab] = useState<"ai" | "stock" | "nhmis">("nhmis");
+  const [tab, setTab] = useState<"ai" | "followups" | "stock" | "nhmis">("nhmis");
   const [evalState, evalAction, evalPending] = useActionState(evaluateRulesAction, { status: "idle" });
+  const [createFuState, createFuAction, createFuPending] = useActionState(createFollowUpAction, { status: "idle" });
 
   function downloadCsvClient() {
     if (!report) return;
@@ -262,7 +369,20 @@ export function AnalyticsWorkspace({
           }`}
         >
           <BrainCircuit className="size-4" aria-hidden="true" />
-          <span>Patient Follow-Up Alerts ({alerts?.open_count ?? 0} open)</span>
+          <span>Preventive Alerts ({alerts?.open_count ?? 0} open)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("followups")}
+          className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-bold ${
+            tab === "followups" ? "bg-berry text-white" : "border border-line bg-white text-ink hover:bg-soft"
+          }`}
+        >
+          <CheckCircle2 className="size-4" aria-hidden="true" />
+          <span>
+            Follow-Up Queue ({followUps?.pending_count ?? 0} pending
+            {followUps?.overdue_count ? `, ${followUps.overdue_count} overdue` : ""})
+          </span>
         </button>
         <button
           type="button"
@@ -453,6 +573,75 @@ export function AnalyticsWorkspace({
               </div>
             </section>
           )}
+        </div>
+      )}
+
+      {tab === "followups" && (
+        <div className="space-y-6">
+          {canEvaluateOrReview && patients.length > 0 && (
+            <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+              <h2 className="text-base font-bold text-ink">Schedule Patient Follow-Up Reminder</h2>
+              <form action={createFuAction} className="mt-4 space-y-3">
+                {createFuState.status !== "idle" && createFuState.message && (
+                  <p className="text-xs font-semibold text-berry">{createFuState.message}</p>
+                )}
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <select name="patient_id" required defaultValue="" className="h-10 rounded-xl border border-line bg-warm px-3 text-xs">
+                    <option value="" disabled>
+                      Select patient...
+                    </option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name} ({p.patient_number})
+                      </option>
+                    ))}
+                  </select>
+                  <select name="task_type" defaultValue="chronic_disease_review" className="h-10 rounded-xl border border-line bg-warm px-3 text-xs">
+                    <option value="chronic_disease_review">Chronic Disease / Medication Adherence</option>
+                    <option value="immunisation_defaulter">Immunisation Defaulter Follow-Up</option>
+                    <option value="missed_anc">Missed Antenatal Appointment</option>
+                    <option value="missed_appointment">General Missed Appointment</option>
+                    <option value="abnormal_lab_followup">Abnormal Lab Result Review</option>
+                    <option value="referral_tracking">Referral Attendance Check</option>
+                  </select>
+                  <select name="priority" defaultValue="normal" className="h-10 rounded-xl border border-line bg-warm px-3 text-xs">
+                    <option value="normal">Normal Priority</option>
+                    <option value="high">High Priority</option>
+                    <option value="low">Low Priority</option>
+                  </select>
+                  <input type="date" name="due_date" required className="h-10 rounded-xl border border-line bg-warm px-3 text-xs" />
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <input
+                    name="reason"
+                    required
+                    placeholder="Reason for follow-up or medication reminder..."
+                    className="h-10 min-w-64 flex-1 rounded-xl border border-line bg-warm px-3 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={createFuPending}
+                    className="h-10 rounded-full bg-berry px-5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-60"
+                  >
+                    {createFuPending ? "Scheduling..." : "Schedule & Notify Patient"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+            <h2 className="text-base font-bold text-ink">Active &amp; Completed Follow-Up Tasks</h2>
+            {!followUps || followUps.results.length === 0 ? (
+              <p className="mt-4 text-sm text-muted">No follow-up tasks scheduled yet.</p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {followUps.results.map((task) => (
+                  <FollowUpTaskRow key={task.id} task={task} canManage={canEvaluateOrReview} />
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       )}
 

@@ -64,8 +64,8 @@ class NotificationsEducationFeedbackTests(TestCase):
         self.assertEqual(art_val.status_code, 201)
         self.assertTrue(art_val.json()["ebira_available"])
 
-        patient = Patient.objects.first()
-        with patch.dict(os.environ, {"SMS_PROVIDER": "sandbox_log"}):
+        patient = Patient.objects.exclude(phone="").first()
+        with patch.dict(os.environ, {"SMS_PROVIDER": ""}):
             send_res = chw.post(
                 "/api/v1/notifications/send/",
                 {
@@ -78,7 +78,8 @@ class NotificationsEducationFeedbackTests(TestCase):
                 format="json",
             )
         self.assertEqual(send_res.status_code, 201)
-        self.assertEqual(send_res.json()["provider"], "sandbox_log")
+        self.assertEqual(send_res.json()["provider"], "unconfigured")
+        self.assertEqual(send_res.json()["delivery_status"], "not_configured")
 
         # Anonymous feedback submission (public)
         anon = APIClient()

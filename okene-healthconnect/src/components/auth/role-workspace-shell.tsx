@@ -174,16 +174,38 @@ export async function RoleWorkspaceShell({
           {overview && overview.metrics.length > 0 && (
             <StaggerGroup className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4" stagger={0.055}>
               {overview.metrics.map((metric) => (
-                <StaggerItem
-                  key={metric.label}
-                  className="rounded-2xl border border-line bg-warm p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-accent/35 hover:shadow-soft"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{metric.label}</p>
-                    <Activity className="size-3.5 text-accent" aria-hidden="true" />
-                  </div>
-                  <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-ink tabular-nums">{metric.value}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-muted">{metric.hint}</p>
+                <StaggerItem key={metric.label}>
+                  {metric.href ? (
+                    <Link
+                      href={metric.href}
+                      className="group block rounded-2xl border border-line bg-warm p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-berry/40 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-berry"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold tracking-wide text-muted uppercase group-hover:text-berry">
+                          {metric.label}
+                        </p>
+                        <Activity className="size-3.5 text-accent" aria-hidden="true" />
+                      </div>
+                      <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-ink tabular-nums">
+                        {metric.value}
+                      </p>
+                      <p className="mt-0.5 flex items-center justify-between gap-1 text-[11px] text-muted">
+                        <span className="truncate">{metric.hint}</span>
+                        <ArrowRight className="size-3 shrink-0 text-berry opacity-0 transition-opacity group-hover:opacity-100" />
+                      </p>
+                    </Link>
+                  ) : (
+                    <div className="rounded-2xl border border-line bg-warm p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{metric.label}</p>
+                        <Activity className="size-3.5 text-accent" aria-hidden="true" />
+                      </div>
+                      <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-ink tabular-nums">
+                        {metric.value}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted">{metric.hint}</p>
+                    </div>
+                  )}
                 </StaggerItem>
               ))}
             </StaggerGroup>

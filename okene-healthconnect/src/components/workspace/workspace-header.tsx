@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { InactivityGuard } from "@/components/auth/inactivity-guard";
 import { Logo } from "@/components/brand/logo";
+import { GlobalCallAndNotificationBar } from "@/components/telehealth/global-call-and-notification-bar";
 import { routes } from "@/config/site";
 import { signOutAction } from "@/lib/auth/actions";
 import {
@@ -299,6 +300,8 @@ export function WorkspaceHeader({
           </nav>
 
           <div className="flex shrink-0 items-center gap-2.5">
+            <GlobalCallAndNotificationBar currentUserId={profile.id} />
+
             <div className="hidden items-center gap-2 rounded-full border border-line bg-warm py-1 pr-3 pl-1.5 sm:flex">
               <span className="inline-flex size-6 items-center justify-center rounded-full bg-blush text-[11px] font-extrabold text-berry">
                 {getInitials(profile)}

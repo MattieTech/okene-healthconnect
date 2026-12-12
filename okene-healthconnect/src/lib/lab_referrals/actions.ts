@@ -161,8 +161,12 @@ export async function createReferralAction(
 export async function updateReferralStatusAction(formData: FormData): Promise<void> {
   const id = getStr(formData, "referral_id");
   const st = getStr(formData, "status");
+  const rejectionReason = getStr(formData, "rejection_reason");
   if (!id || !st) return;
-  await postApi(`/referrals/${encodeURIComponent(id)}/status/`, { status: st });
+  await postApi(`/referrals/${encodeURIComponent(id)}/status/`, {
+    status: st,
+    ...(rejectionReason ? { rejection_reason: rejectionReason } : {}),
+  });
   revalidatePath("/referrals");
 }
 

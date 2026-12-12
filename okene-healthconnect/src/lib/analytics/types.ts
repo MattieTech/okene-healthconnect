@@ -97,3 +97,32 @@ export type OperationalReportResponse = {
     low_stock_batches: number;
   }>;
 };
+
+export type FollowUpTaskItem = {
+  id: string;
+  patient: string;
+  patient_name: string;
+  patient_number: string;
+  facility: string;
+  assigned_to: string | null;
+  assigned_to_name: string;
+  task_type: string;
+  task_type_label: string;
+  priority: "high" | "normal" | "low";
+  reason: string;
+  due_date: string;
+  status: "pending" | "in_progress" | "completed" | "unreachable";
+  status_label: string;
+  outcome_notes: string;
+  is_overdue: boolean;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type FollowUpTasksResponse = {
+  deidentified_mode: boolean;
+  pending_count: number;
+  overdue_count: number;
+  completed_count: number;
+  results: FollowUpTaskItem[];
+};

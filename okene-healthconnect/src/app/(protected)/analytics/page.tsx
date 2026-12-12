@@ -6,11 +6,13 @@ import { WorkspaceLoadingFallback } from "@/components/auth/role-workspace-shell
 import { WorkspaceHeader } from "@/components/workspace/workspace-header";
 import { routes } from "@/config/site";
 import {
+  fetchFollowUpTasks,
   fetchMlReadiness,
   fetchOperationalReport,
   fetchPreventiveAlerts,
   fetchRecommendationRules,
 } from "@/lib/analytics/api";
+import { fetchPatientDirectory } from "@/lib/patients/api";
 import { ANALYTICS_ROLES } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/server";
 
@@ -43,11 +45,13 @@ async function AnalyticsPageContent({ searchParams }: AnalyticsPageProps) {
     profile.role === "phc_admin" ||
     profile.role === "pharmacist";
 
-  const [rules, alerts, mlReadiness, report] = await Promise.all([
+  const [rules, alerts, mlReadiness, report, followUps, patientsRes] = await Promise.all([
     fetchRecommendationRules(),
     fetchPreventiveAlerts(),
     fetchMlReadiness(),
     fetchOperationalReport(period),
+    fetchFollowUpTasks(),
+    fetchPatientDirectory(),
   ]);
 
   return (
@@ -74,6 +78,8 @@ async function AnalyticsPageContent({ searchParams }: AnalyticsPageProps) {
           alerts={alerts}
           mlReadiness={mlReadiness}
           report={report}
+          followUps={followUps}
+          patients={patientsRes?.results ?? []}
           activePeriod={period}
           canConfigureRules={canConfigureRules}
           canEvaluateOrReview={canEvaluateOrReview}

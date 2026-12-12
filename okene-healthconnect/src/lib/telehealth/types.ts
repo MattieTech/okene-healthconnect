@@ -49,8 +49,11 @@ export type TelehealthMessageItem = {
 export type TelehealthCallItem = {
   id: string;
   visit: string;
+  visit_number?: string;
+  facility_name?: string;
   caller_id: string;
   caller_name: string;
+  caller_role?: string;
   callee_id: string | null;
   call_type: "audio" | "video";
   status: "ringing" | "active" | "ended" | "rejected" | "missed" | "failed";

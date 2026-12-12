@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from notifications.models import HealthEducationArticle, Notification, PatientFeedback
+from notifications.models import HealthEducationArticle, Notification, NotificationPreference, PatientFeedback
 
 
 class HealthEducationArticleSerializer(serializers.ModelSerializer):
@@ -68,9 +68,13 @@ class NotificationReadSerializer(serializers.ModelSerializer):
             "notification_type",
             "subject",
             "message",
+            "action_url",
             "delivery_status",
             "status_label",
+            "retry_count",
+            "last_error",
             "sent_at",
+            "read_at",
             "created_at",
         ]
 

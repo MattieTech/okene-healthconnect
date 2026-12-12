@@ -161,7 +161,8 @@ export function ReferralsWorkspace({
   canCreateReferral,
   canManageReferral,
 }: ReferralsWorkspaceProps) {
-  const [filter, setFilter] = useState<"all" | "active" | "attended" | "counter_referred" | "did_not_attend">("all");
+  const [filter, setFilter] = useState<"all" | "active" | "attended" | "completed" | "rejected" | "did_not_attend">("all");
+  const [rejectOpenId, setRejectOpenId] = useState<string | null>(null);
   const [printItem, setPrintItem] = useState<ReferralItem | null>(null);
   const [createState, createAction, createPending] = useActionState(createReferralAction, { status: "idle" });
 
@@ -180,9 +181,10 @@ export function ReferralsWorkspace({
     "";
 
   const filteredResults = data.results.filter((item) => {
-    if (filter === "active") return item.status === "pending" || item.status === "in_transit";
-    if (filter === "attended") return item.status === "attended";
-    if (filter === "counter_referred") return item.status === "counter_referred";
+    if (filter === "active") return ["issued", "acknowledged", "accepted"].includes(item.status);
+    if (filter === "attended") return ["patient_attended", "treatment_completed"].includes(item.status);
+    if (filter === "completed") return ["completed", "closed"].includes(item.status);
+    if (filter === "rejected") return item.status === "rejected";
     if (filter === "did_not_attend") return item.status === "did_not_attend";
     return true;
   });
@@ -464,9 +466,10 @@ export function ReferralsWorkspace({
                 {(
                   [
                     { key: "all", label: "All" },
-                    { key: "active", label: "Pending / In Transit" },
-                    { key: "attended", label: "Attended" },
-                    { key: "counter_referred", label: "Counter-Referred" },
+                    { key: "active", label: "Submitted / Accepted" },
+                    { key: "attended", label: "Attended / Treating" },
+                    { key: "completed", label: "Counter-Referred / Closed" },
+                    { key: "rejected", label: "Rejected" },
                     { key: "did_not_attend", label: "Did Not Attend" },
                   ] as const
                 ).map((tab) => (
@@ -510,6 +513,17 @@ export function ReferralsWorkspace({
                           <span className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[11px] font-semibold text-ink">
                             {item.status_label}
                           </span>
+                          {currentFacilityId && (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                item.destination_facility === currentFacilityId
+                                  ? "bg-sky-50 text-sky-800"
+                                  : "bg-soft text-muted"
+                              }`}
+                            >
+                              {item.destination_facility === currentFacilityId ? "Inbound" : "Outbound"}
+                            </span>
+                          )}
                         </div>
 
                         <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-ink">
@@ -528,6 +542,11 @@ export function ReferralsWorkspace({
                         <p className="mt-1 text-xs text-muted">
                           Referred by {item.referred_by_name} · {new Date(item.referred_at).toLocaleString()}
                         </p>
+                        {item.rejection_reason && (
+                          <p className="mt-1 text-xs font-medium text-rose-700">
+                            Rejection reason: {item.rejection_reason}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap gap-1.5">
@@ -540,25 +559,44 @@ export function ReferralsWorkspace({
                           <span>Print Slip</span>
                         </button>
 
-                        {canManageReferral && item.status !== "counter_referred" && (
+                        {canManageReferral && !["closed", "rejected"].includes(item.status) && (
                           <>
-                            {item.status === "pending" && (
-                              <form action={updateReferralStatusAction}>
-                                <input type="hidden" name="referral_id" value={item.id} />
-                                <input type="hidden" name="status" value="in_transit" />
-                                <button
-                                  type="submit"
-                                  className="h-8 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink hover:bg-soft"
-                                >
-                                  Mark In Transit
-                                </button>
-                              </form>
-                            )}
-                            {(item.status === "pending" || item.status === "in_transit") && (
+                            {item.status === "issued" && (
                               <>
                                 <form action={updateReferralStatusAction}>
                                   <input type="hidden" name="referral_id" value={item.id} />
-                                  <input type="hidden" name="status" value="attended" />
+                                  <input type="hidden" name="status" value="acknowledged" />
+                                  <button
+                                    type="submit"
+                                    className="h-8 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink hover:bg-soft"
+                                  >
+                                    Acknowledge
+                                  </button>
+                                </form>
+                                <form action={updateReferralStatusAction}>
+                                  <input type="hidden" name="referral_id" value={item.id} />
+                                  <input type="hidden" name="status" value="accepted" />
+                                  <button
+                                    type="submit"
+                                    className="h-8 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                                  >
+                                    Accept
+                                  </button>
+                                </form>
+                                <button
+                                  type="button"
+                                  onClick={() => setRejectOpenId(rejectOpenId === item.id ? null : item.id)}
+                                  className="h-8 rounded-full border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            )}
+                            {["issued", "acknowledged", "accepted"].includes(item.status) && (
+                              <>
+                                <form action={updateReferralStatusAction}>
+                                  <input type="hidden" name="referral_id" value={item.id} />
+                                  <input type="hidden" name="status" value="patient_attended" />
                                   <button
                                     type="submit"
                                     className="h-8 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
@@ -578,10 +616,59 @@ export function ReferralsWorkspace({
                                 </form>
                               </>
                             )}
+                            {item.status === "patient_attended" && (
+                              <form action={updateReferralStatusAction}>
+                                <input type="hidden" name="referral_id" value={item.id} />
+                                <input type="hidden" name="status" value="treatment_completed" />
+                                <button
+                                  type="submit"
+                                  className="h-8 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                                >
+                                  Treatment Completed
+                                </button>
+                              </form>
+                            )}
+                            {item.status === "completed" && (
+                              <form action={updateReferralStatusAction}>
+                                <input type="hidden" name="referral_id" value={item.id} />
+                                <input type="hidden" name="status" value="closed" />
+                                <button
+                                  type="submit"
+                                  className="h-8 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink hover:bg-soft"
+                                >
+                                  Close Referral
+                                </button>
+                              </form>
+                            )}
                           </>
                         )}
                       </div>
                     </div>
+
+                    {rejectOpenId === item.id && (
+                      <form
+                        action={async (fd) => {
+                          await updateReferralStatusAction(fd);
+                          setRejectOpenId(null);
+                        }}
+                        className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50/60 p-3"
+                      >
+                        <input type="hidden" name="referral_id" value={item.id} />
+                        <input type="hidden" name="status" value="rejected" />
+                        <input
+                          name="rejection_reason"
+                          required
+                          placeholder="Reason for rejecting referral (required)..."
+                          className="h-9 min-w-56 flex-1 rounded-xl border border-rose-200 bg-white px-3 text-xs text-ink outline-none focus:border-rose-400"
+                        />
+                        <button
+                          type="submit"
+                          className="h-9 rounded-full bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700"
+                        >
+                          Confirm Reject
+                        </button>
+                      </form>
+                    )}
 
                     <CounterReferralPanel item={item} canManageReferral={canManageReferral} />
                   </article>

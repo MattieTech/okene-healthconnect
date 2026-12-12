@@ -48,6 +48,7 @@ class Notification(models.Model):
         ("sent", "Sent"),
         ("delivered", "Delivered"),
         ("failed", "Failed"),
+        ("not_configured", "Provider Not Configured"),
         ("read", "Read"),
     ]
 
@@ -63,13 +64,34 @@ class Notification(models.Model):
     notification_type = models.CharField(max_length=32)
     subject = models.CharField(max_length=160, blank=True, default="")
     message = models.TextField()
+    action_url = models.CharField(max_length=255, blank=True, default="")
+    dedup_key = models.CharField(max_length=120, blank=True, default="", db_index=True)
     delivery_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="queued")
+    retry_count = models.PositiveSmallIntegerField(default=0)
+    last_error = models.TextField(blank=True, default="")
     sent_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = "notifications"
         ordering = ["-created_at"]
+
+
+class NotificationPreference(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notification_preference"
+    )
+    in_app_enabled = models.BooleanField(default=True)
+    email_enabled = models.BooleanField(default=True)
+    sms_enabled = models.BooleanField(default=True)
+    preferred_language = models.CharField(
+        max_length=16, choices=[("en", "English"), ("ebira", "Ebira")], default="en"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "notification_preferences"
 
 
 class PatientFeedback(models.Model):

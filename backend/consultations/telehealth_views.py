@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 from django.db import IntegrityError
+from django.db.models import Q
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -14,6 +15,7 @@ from rest_framework.views import APIView
 from audit.services import record_audit_event
 from authentication.models import User, UserRole
 from consultations.models import TelehealthCallSession, TelehealthMessage, Visit
+from notifications.services import dispatch_event_notification
 from patients.models import Patient
 
 TELEHEALTH_STAFF_ROLES = {UserRole.CLINICIAN, UserRole.NURSE_MIDWIFE, UserRole.PHC_ADMIN}
@@ -137,15 +139,21 @@ class TelehealthMessageSerializer(serializers.ModelSerializer):
 class TelehealthCallSerializer(serializers.ModelSerializer):
     caller_id = serializers.UUIDField(source="caller.id", read_only=True)
     caller_name = serializers.CharField(source="caller.full_name", read_only=True)
+    caller_role = serializers.CharField(source="caller.role", read_only=True)
     callee_id = serializers.UUIDField(source="callee.id", read_only=True, default=None)
+    visit_number = serializers.CharField(source="visit.visit_number", read_only=True)
+    facility_name = serializers.CharField(source="visit.facility.name", read_only=True)
 
     class Meta:
         model = TelehealthCallSession
         fields = [
             "id",
             "visit",
+            "visit_number",
+            "facility_name",
             "caller_id",
             "caller_name",
+            "caller_role",
             "callee_id",
             "call_type",
             "status",
@@ -444,6 +452,20 @@ class TelehealthMessageListCreateView(APIView):
             visit.treatment_plan = str(request.data.get("treatment_plan", "")).strip() or visit.treatment_plan
             visit.save(update_fields=["consultation_ended_at", "treatment_plan", "updated_at"])
 
+        if peer and peer.id != request.user.id:
+            preview = text[:160] if text else (
+                f"Voice note ({audio_duration or 0}s)" if mode == "audio_note" else f"Attachment: {attachment_name}"
+            )
+            dispatch_event_notification(
+                notification_type="new_message",
+                subject=f"New message from {request.user.full_name}",
+                message=preview,
+                recipient_user=peer,
+                patient=visit.patient,
+                action_url=f"/telehealth?session={visit.id}",
+                dedup_key=f"msg:{msg.id}",
+            )
+
         return Response(TelehealthMessageSerializer(msg).data, status=status.HTTP_201_CREATED)
 
 
@@ -501,8 +523,21 @@ class TelehealthCallListCreateView(APIView):
             return Response({"detail": "offer_sdp is required to initiate a WebRTC call."}, status=status.HTTP_400_BAD_REQUEST)
 
         now = timezone.now()
-        visit.telehealth_calls.filter(status__in=["ringing", "active"]).update(status="ended", ended_at=now)
         callee = _get_peer_user(visit, request.user)
+        if callee and callee.id != request.user.id:
+            busy = (
+                TelehealthCallSession.objects.filter(status__in=["ringing", "active"])
+                .filter(Q(caller=callee) | Q(callee=callee))
+                .exclude(visit=visit)
+                .exists()
+            )
+            if busy:
+                return Response(
+                    {"detail": "The recipient is currently on another call. Please try again shortly."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+        visit.telehealth_calls.filter(status__in=["ringing", "active"]).update(status="ended", ended_at=now)
 
         call = TelehealthCallSession.objects.create(
             visit=visit,
@@ -512,6 +547,17 @@ class TelehealthCallListCreateView(APIView):
             status="ringing",
             offer_sdp=offer_sdp,
         )
+        if callee and callee.id != request.user.id:
+            label = "Video call" if call_type == "video" else "Voice call"
+            dispatch_event_notification(
+                notification_type="incoming_call",
+                subject=f"Incoming {label} from {request.user.full_name}",
+                message=f"{request.user.full_name} is calling you on Okene HealthConnect Telehealth.",
+                recipient_user=callee,
+                patient=visit.patient,
+                action_url=f"/telehealth?session={visit.id}",
+                dedup_key=f"call:{call.id}",
+            )
         record_audit_event(
             actor=request.user,
             action="TELEHEALTH_CALL_INITIATED",
@@ -566,8 +612,14 @@ class TelehealthCallDetailSignalView(APIView):
                     cands.append(candidate)
                     call.callee_ice_candidates = cands[-60:]
                     call.save(update_fields=["callee_ice_candidates"])
-        elif action in {"reject", "end", "missed", "failed"}:
-            status_map = {"reject": "rejected", "end": "ended", "missed": "missed", "failed": "failed"}
+        elif action in {"reject", "end", "missed", "failed", "cancel"}:
+            status_map = {
+                "reject": "rejected",
+                "end": "ended",
+                "missed": "missed",
+                "failed": "failed",
+                "cancel": "missed",
+            }
             prev_status = call.status
             call.status = status_map[action]
             call.ended_at = now
@@ -579,6 +631,8 @@ class TelehealthCallDetailSignalView(APIView):
                     secs = max(1, int((now - call.answered_at).total_seconds()))
                     mins, rem = divmod(secs, 60)
                     summary = f"{label} ended ({mins}:{rem:02d})"
+                elif action == "cancel":
+                    summary = f"{label} cancelled"
                 elif action == "reject":
                     summary = f"{label} declined"
                 elif action == "missed":
@@ -595,3 +649,28 @@ class TelehealthCallDetailSignalView(APIView):
             return Response({"detail": "Unsupported signaling action."}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(TelehealthCallSerializer(call).data)
+
+
+class IncomingCallsAPIView(APIView):
+    """GET /api/v1/consultations/telehealth/incoming-calls/ — Global incoming-call polling for any protected page."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user: User = request.user
+        now = timezone.now()
+        TelehealthCallSession.objects.filter(
+            status="ringing", started_at__lt=now - timedelta(seconds=60)
+        ).update(status="missed", ended_at=now)
+
+        qs = TelehealthCallSession.objects.filter(status="ringing").exclude(caller=user).select_related(
+            "caller", "callee", "visit", "visit__patient", "visit__facility"
+        )
+        if user.role == UserRole.PATIENT:
+            qs = qs.filter(Q(callee=user) | Q(callee__isnull=True, visit__patient__portal_user=user))
+        elif user.role in TELEHEALTH_STAFF_ROLES and user.facility_id:
+            qs = qs.filter(Q(callee=user) | Q(callee__isnull=True, visit__facility_id=user.facility_id))
+        else:
+            qs = qs.none()
+
+        return Response({"results": TelehealthCallSerializer(qs[:5], many=True).data})

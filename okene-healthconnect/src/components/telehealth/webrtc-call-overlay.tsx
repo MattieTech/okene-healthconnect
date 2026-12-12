@@ -109,8 +109,20 @@ export function WebRtcCallOverlay({
   const setupPeerConnection = useCallback(
     async (callType: "audio" | "video", callIdForIce: () => string | null) => {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: callType === "video" ? { facingMode } : false,
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video:
+          callType === "video"
+            ? {
+                facingMode,
+                width: { ideal: 640, max: 1280 },
+                height: { ideal: 480, max: 720 },
+                frameRate: { ideal: 24, max: 30 },
+              }
+            : false,
       });
       localStreamRef.current = stream;
       if (localVideoRef.current && callType === "video") {
@@ -121,7 +133,21 @@ export function WebRtcCallOverlay({
       pcRef.current = pc;
 
       for (const track of stream.getTracks()) {
-        pc.addTrack(track, stream);
+        const sender = pc.addTrack(track, stream);
+        if (track.kind === "video") {
+          try {
+            const params = sender.getParameters();
+            if (!params.encodings || params.encodings.length === 0) {
+              params.encodings = [{}];
+            }
+            params.encodings[0].maxBitrate = 900_000;
+            params.encodings[0].maxFramerate = 24;
+            params.degradationPreference = "maintain-resolution";
+            void sender.setParameters(params).catch(() => {});
+          } catch {
+            // Some browsers restrict setParameters before negotiation
+          }
+        }
       }
 
       pc.ontrack = (evt) => {
@@ -323,7 +349,7 @@ export function WebRtcCallOverlay({
 
   async function handleEndCall() {
     if (call && ["ringing_out", "connecting", "connected"].includes(phase)) {
-      await sendSignal(call.id, { action: phase === "ringing_out" ? "missed" : "end" });
+      await sendSignal(call.id, { action: phase === "ringing_out" ? "cancel" : "end" });
     }
     cleanupMediaAndPc();
     onClose();

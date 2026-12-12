@@ -110,3 +110,59 @@ export async function updateRuleConfigAction(
   revalidatePath("/analytics");
   return { status: "success", message: `Rule ${code} threshold updated and audit-logged.` };
 }
+
+export async function createFollowUpAction(
+  _prev: AnalyticsActionState,
+  formData: FormData,
+): Promise<AnalyticsActionState> {
+  void _prev;
+  const patientId = getStr(formData, "patient_id");
+  const reason = getStr(formData, "reason");
+  if (!patientId || !reason) {
+    return { status: "error", message: "Patient and follow-up reason are required." };
+  }
+  const { ok, payload } = await authRequest("/recommendations/followups/", "POST", {
+    patient_id: patientId,
+    task_type: getStr(formData, "task_type") || "chronic_disease_review",
+    priority: getStr(formData, "priority") || "normal",
+    due_date: getStr(formData, "due_date"),
+    reason,
+    assigned_to: getStr(formData, "assigned_to") || null,
+  });
+  if (!ok) {
+    return {
+      status: "error",
+      message: typeof payload?.detail === "string" ? payload.detail : "Could not schedule follow-up.",
+    };
+  }
+  revalidatePath("/analytics");
+  return { status: "success", message: "Follow-up task scheduled and patient notified." };
+}
+
+export async function updateFollowUpAction(
+  _prev: AnalyticsActionState,
+  formData: FormData,
+): Promise<AnalyticsActionState> {
+  void _prev;
+  const id = getStr(formData, "followup_id");
+  if (!id) return { status: "error", message: "Missing follow-up task ID." };
+
+  const body: Record<string, unknown> = {};
+  const st = getStr(formData, "status");
+  if (st) body.status = st;
+  const due = getStr(formData, "due_date");
+  if (due) body.due_date = due;
+  const notes = getStr(formData, "outcome_notes");
+  if (notes) body.outcome_notes = notes;
+  if (formData.get("escalate") === "1") body.escalate = true;
+
+  const { ok, payload } = await authRequest(`/recommendations/followups/${encodeURIComponent(id)}/`, "PATCH", body);
+  if (!ok) {
+    return {
+      status: "error",
+      message: typeof payload?.detail === "string" ? payload.detail : "Could not update follow-up.",
+    };
+  }
+  revalidatePath("/analytics");
+  return { status: "success", message: "Follow-up task updated." };
+}

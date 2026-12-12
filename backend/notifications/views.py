@@ -8,7 +8,8 @@ from rest_framework.views import APIView
 from audit.services import record_audit_event
 from facilities.models import Facility
 from notifications.delivery import send_email_message, send_sms_message
-from notifications.models import HealthEducationArticle, Notification, PatientFeedback
+from notifications.models import HealthEducationArticle, Notification, NotificationPreference, PatientFeedback
+from notifications.services import get_or_create_preferences, retry_notification_delivery
 from notifications.serializers import (
     HealthEducationArticleSerializer,
     HealthEducationCreateSerializer,
@@ -76,13 +77,15 @@ class NotificationInboxView(APIView):
         user = request.user
         if user.role == "patient":
             qs = Notification.objects.filter(
-                Q(recipient_user=user) | Q(patient__portal_user=user)
+                Q(recipient_user=user) | Q(recipient_user__isnull=True, patient__portal_user=user)
             ).select_related("patient")
         elif user.role in {"lga_supervisor", "system_admin"}:
-            qs = Notification.objects.all().select_related("patient")
+            qs = Notification.objects.filter(
+                Q(recipient_user=user) | Q(recipient_user__isnull=True)
+            ).select_related("patient")
         else:
             qs = Notification.objects.filter(
-                Q(recipient_user=user) | Q(patient__primary_facility_id=user.facility_id)
+                Q(recipient_user=user) | Q(recipient_user__isnull=True, patient__primary_facility_id=user.facility_id)
             ).select_related("patient")
 
         return Response(
@@ -159,8 +162,76 @@ class NotificationMarkReadView(APIView):
             return Response({"detail": "Cannot modify this notification."}, status=status.HTTP_403_FORBIDDEN)
 
         notif.delivery_status = "read"
-        notif.save(update_fields=["delivery_status"])
+        notif.read_at = timezone.now()
+        notif.save(update_fields=["delivery_status", "read_at"])
         return Response(NotificationReadSerializer(notif).data)
+
+
+class NotificationMarkAllReadView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        now = timezone.now()
+        if user.role == "patient":
+            qs = Notification.objects.filter(Q(recipient_user=user) | Q(recipient_user__isnull=True, patient__portal_user=user))
+        else:
+            qs = Notification.objects.filter(recipient_user=user)
+        updated = qs.exclude(delivery_status="read").update(delivery_status="read", read_at=now)
+        return Response({"marked_read": updated})
+
+
+class NotificationRetryView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        notif = get_object_or_404(Notification, id=pk)
+        user = request.user
+        allowed = (
+            notif.recipient_user_id == user.id
+            or (user.facility_id and notif.patient_id and notif.patient.primary_facility_id == user.facility_id)
+            or user.role in {"system_admin", "phc_admin"}
+        )
+        if not allowed:
+            return Response({"detail": "Cannot retry this notification."}, status=status.HTTP_403_FORBIDDEN)
+        meta = retry_notification_delivery(notif)
+        data = NotificationReadSerializer(notif).data
+        data["provider"] = meta.get("provider", "")
+        return Response(data)
+
+
+class NotificationPreferenceView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        pref = get_or_create_preferences(request.user)
+        return Response(
+            {
+                "in_app_enabled": pref.in_app_enabled,
+                "email_enabled": pref.email_enabled,
+                "sms_enabled": pref.sms_enabled,
+                "preferred_language": pref.preferred_language,
+                "updated_at": pref.updated_at.isoformat(),
+            }
+        )
+
+    def patch(self, request):
+        pref = get_or_create_preferences(request.user)
+        for field in ("in_app_enabled", "email_enabled", "sms_enabled"):
+            if field in request.data:
+                setattr(pref, field, bool(request.data[field]))
+        if "preferred_language" in request.data and request.data["preferred_language"] in ("en", "ebira"):
+            pref.preferred_language = request.data["preferred_language"]
+        pref.save()
+        return Response(
+            {
+                "in_app_enabled": pref.in_app_enabled,
+                "email_enabled": pref.email_enabled,
+                "sms_enabled": pref.sms_enabled,
+                "preferred_language": pref.preferred_language,
+                "updated_at": pref.updated_at.isoformat(),
+            }
+        )
 
 
 class PatientFeedbackListAndCreateView(APIView):

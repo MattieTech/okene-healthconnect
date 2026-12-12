@@ -125,8 +125,13 @@ def send_sms_message(phone: str, message: str) -> dict:
             logger.warning("Brevo SMS dispatch failed: %s", exc)
             return {"delivered": False, "status": "failed", "provider": "brevo_sms", "detail": str(exc)}
 
-    logger.info("SMS sandbox log to +%s: %s", to_number, message[:80])
-    return {"delivered": True, "status": "sent", "provider": "sandbox_log", "detail": "Logged in sandbox mode (configure SMS_PROVIDER=termii, africastalking, or brevo for live GSM)."}
+    logger.warning("SMS provider not configured (SMS_PROVIDER=%r); SMS to +%s not sent.", provider, to_number)
+    return {
+        "delivered": False,
+        "status": "not_configured",
+        "provider": "unconfigured",
+        "detail": "SMS gateway not configured. Set SMS_PROVIDER (termii, africastalking, or brevo) and API credentials.",
+    }
 
 
 def send_email_message(email: str, subject: str, message: str) -> dict:
@@ -163,6 +168,17 @@ def send_email_message(email: str, subject: str, message: str) -> dict:
         except urllib.error.URLError as exc:
             logger.warning("Brevo Email API failed: %s", exc)
             return {"delivered": False, "status": "failed", "provider": "brevo_api", "detail": str(exc)}
+
+    email_backend = getattr(settings, "EMAIL_BACKEND", "")
+    email_host = getattr(settings, "EMAIL_HOST", "") or os.getenv("EMAIL_HOST", "").strip()
+    if not email_host and email_backend.endswith("console.EmailBackend"):
+        logger.warning("Email provider not configured (EMAIL_HOST/BREVO_API_KEY unset); email to %s not sent.", email)
+        return {
+            "delivered": False,
+            "status": "not_configured",
+            "provider": "unconfigured",
+            "detail": "Email provider not configured. Set EMAIL_HOST/EMAIL_HOST_USER/EMAIL_HOST_PASSWORD or BREVO_API_KEY.",
+        }
 
     try:
         send_mail(

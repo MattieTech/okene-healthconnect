@@ -10,11 +10,16 @@ class Referral(models.Model):
         ("routine", "Routine Specialist Evaluation"),
     ]
     STATUS_CHOICES = [
-        ("issued", "Issued — Awaiting Arrival"),
-        ("acknowledged", "Acknowledged by Receiving Hospital"),
+        ("draft", "Draft"),
+        ("issued", "Submitted — Awaiting Receiving Facility"),
+        ("acknowledged", "Acknowledged by Receiving Facility"),
+        ("accepted", "Accepted by Receiving Facility"),
+        ("rejected", "Rejected by Receiving Facility"),
         ("patient_attended", "Patient Attended Receiving Facility"),
-        ("completed", "Completed with Counter-Referral"),
+        ("treatment_completed", "Treatment Completed"),
+        ("completed", "Counter-Referral Submitted"),
         ("did_not_attend", "Did Not Attend — Follow-Up Required"),
+        ("closed", "Closed"),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -34,8 +39,11 @@ class Referral(models.Model):
     clinical_summary = models.TextField()
     pre_referral_treatment = models.TextField(blank=True, default="")
     status = models.CharField(max_length=24, choices=STATUS_CHOICES, default="issued", db_index=True)
+    rejection_reason = models.TextField(blank=True, default="")
     referred_at = models.DateTimeField(auto_now_add=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
     attended_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "referrals"

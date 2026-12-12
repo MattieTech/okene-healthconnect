@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { ACCESS_TOKEN_COOKIE, getBackendApiBaseUrl } from "@/lib/api/config";
 import type {
+  FollowUpTasksResponse,
   MlReadinessResponse,
   OperationalReportResponse,
   PreventiveAlertsResponse,
@@ -40,4 +41,8 @@ export async function fetchOperationalReport(
   period: "daily" | "weekly" | "monthly" | "quarterly" = "monthly",
 ): Promise<OperationalReportResponse | null> {
   return fetchAuthJson<OperationalReportResponse>(`/analytics/operational-report/?period=${period}`);
+}
+
+export async function fetchFollowUpTasks(): Promise<FollowUpTasksResponse | null> {
+  return fetchAuthJson<FollowUpTasksResponse>("/recommendations/followups/");
 }

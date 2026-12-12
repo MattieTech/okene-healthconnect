@@ -58,8 +58,11 @@ export type ReferralItem = {
   pre_referral_treatment: string;
   status: string;
   status_label: string;
+  rejection_reason?: string;
   referred_at: string;
+  accepted_at?: string | null;
   attended_at: string | null;
+  closed_at?: string | null;
   counter_referral: {
     id: string;
     receiving_clinician_name: string;
