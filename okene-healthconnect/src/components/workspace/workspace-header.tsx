@@ -304,7 +304,7 @@ export function WorkspaceHeader({
 
             <div
               title={fullName}
-              className="hidden items-center gap-1.5 rounded-full border border-line bg-warm p-1 sm:flex xl:pr-2.5"
+              className="hidden items-center gap-1.5 rounded-full border border-line bg-warm p-1 md:flex xl:pr-2.5"
             >
               <span className="inline-flex size-6 items-center justify-center rounded-full bg-blush text-[11px] font-extrabold text-berry">
                 {getInitials(profile)}
@@ -312,7 +312,7 @@ export function WorkspaceHeader({
               <span className="hidden max-w-24 truncate text-xs font-semibold text-ink xl:inline">{fullName}</span>
             </div>
 
-            <form action={signOutAction}>
+            <form action={signOutAction} className="hidden lg:block">
               <button
                 type="submit"
                 aria-label="Sign out"
@@ -394,6 +394,28 @@ export function WorkspaceHeader({
                   </div>
                 </div>
               ))}
+
+              <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-blush text-xs font-extrabold text-berry">
+                    {getInitials(profile)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-ink">{fullName}</p>
+                    <p className="truncate text-[11px] text-muted">{ROLE_LABELS[profile.role]}</p>
+                  </div>
+                </div>
+
+                <form action={signOutAction}>
+                  <button
+                    type="submit"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100"
+                  >
+                    <LogOut className="size-3.5" aria-hidden="true" />
+                    <span>Sign out</span>
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
         )}
