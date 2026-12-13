@@ -184,7 +184,7 @@ export function MaternalCareWorkspace({
   const episodes = episodesData?.results ?? [];
 
   return (
-    <div className="space-y-6">
+    <div data-tour="maternal-workspace" className="space-y-6">
       {/* KPIs */}
       {episodesData && (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">

@@ -455,7 +455,7 @@ export function StaffAccountsWorkspace({
   const activeCount = staff.filter((s) => s.is_active).length;
 
   return (
-    <div className="space-y-6">
+    <div data-tour="staff-accounts-workspace" className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"

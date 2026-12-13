@@ -203,6 +203,7 @@ export function StaffQueueWorkspace({
   isClinical,
   todayIso,
   selectedDate,
+  activeStatus = "",
 }: {
   board: StaffQueueBoardResponse | null;
   appointments: AppointmentItem[];
@@ -211,6 +212,7 @@ export function StaffQueueWorkspace({
   isClinical: boolean;
   todayIso: string;
   selectedDate: string;
+  activeStatus?: string;
 }) {
   const [showBooking, setShowBooking] = useState(false);
   const [bookState, bookAction, bookPending] = useActionState<AppointmentActionState, FormData>(bookAppointmentAction, { status: "idle" });
@@ -228,26 +230,46 @@ export function StaffQueueWorkspace({
       {/* Live Queue Operational KPIs */}
       {stats && (
         <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
+          <Link
+            href={`/appointments?date=${encodeURIComponent(selectedDate)}&status=checked_in`}
+            className={`rounded-2xl border bg-white p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+              activeStatus === "checked_in" ? "border-berry ring-1 ring-berry/25" : "border-line"
+            }`}
+          >
             <p className="text-[0.7rem] font-bold text-muted uppercase">Waiting Queue</p>
             <p className="mt-1.5 text-2xl font-extrabold text-berry">{stats.waiting}</p>
-            <p className="text-[0.7rem] text-muted">Checked-in &amp; triaged</p>
-          </div>
-          <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
+            <p className="text-[0.7rem] text-muted">Checked-in &amp; triaged →</p>
+          </Link>
+          <Link
+            href={`/appointments?date=${encodeURIComponent(selectedDate)}&status=in_consultation`}
+            className={`rounded-2xl border bg-white p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+              activeStatus === "in_consultation" ? "border-berry ring-1 ring-berry/25" : "border-line"
+            }`}
+          >
             <p className="text-[0.7rem] font-bold text-muted uppercase">In Consultation</p>
             <p className="mt-1.5 text-2xl font-extrabold text-ink">{stats.in_consultation}</p>
-            <p className="text-[0.7rem] text-muted">Active with clinician</p>
-          </div>
-          <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
+            <p className="text-[0.7rem] text-muted">Active with clinician →</p>
+          </Link>
+          <Link
+            href={`/appointments?date=${encodeURIComponent(selectedDate)}&status=scheduled`}
+            className={`rounded-2xl border bg-white p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+              activeStatus === "scheduled" ? "border-berry ring-1 ring-berry/25" : "border-line"
+            }`}
+          >
             <p className="text-[0.7rem] font-bold text-muted uppercase">Expected</p>
             <p className="mt-1.5 text-2xl font-extrabold text-ink">{stats.expected_arrivals}</p>
-            <p className="text-[0.7rem] text-muted">Awaiting arrival</p>
-          </div>
-          <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
+            <p className="text-[0.7rem] text-muted">Awaiting arrival →</p>
+          </Link>
+          <Link
+            href={`/appointments?date=${encodeURIComponent(selectedDate)}&status=completed`}
+            className={`rounded-2xl border bg-white p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+              activeStatus === "completed" ? "border-berry ring-1 ring-berry/25" : "border-line"
+            }`}
+          >
             <p className="text-[0.7rem] font-bold text-muted uppercase">Completed</p>
             <p className="mt-1.5 text-2xl font-extrabold text-emerald-700">{stats.completed}</p>
-            <p className="text-[0.7rem] text-muted">Visits finished</p>
-          </div>
+            <p className="text-[0.7rem] text-muted">Visits finished →</p>
+          </Link>
           <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
             <p className="text-[0.7rem] font-bold text-muted uppercase">Mean Wait Time</p>
             <p className="mt-1.5 text-2xl font-extrabold text-ink">
@@ -255,12 +277,30 @@ export function StaffQueueWorkspace({
             </p>
             <p className="text-[0.7rem] text-muted">Check-in → consult</p>
           </div>
-          <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
+          <Link
+            href={`/appointments?date=${encodeURIComponent(selectedDate)}&status=missed`}
+            className={`rounded-2xl border bg-white p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+              activeStatus === "missed" ? "border-berry ring-1 ring-berry/25" : "border-line"
+            }`}
+          >
             <p className="text-[0.7rem] font-bold text-muted uppercase">Missed</p>
             <p className="mt-1.5 text-2xl font-extrabold text-berry">{stats.missed}</p>
-            <p className="text-[0.7rem] text-muted">Follow-up required</p>
-          </div>
+            <p className="text-[0.7rem] text-muted">Follow-up required →</p>
+          </Link>
         </section>
+      )}
+      {activeStatus && (
+        <div className="flex items-center justify-between rounded-2xl border border-berry/25 bg-blush/50 px-4 py-2 text-xs">
+          <span className="font-semibold text-berry">
+            Filtered by status: <span className="uppercase">{activeStatus.replace(/_/g, " ")}</span>
+          </span>
+          <Link
+            href={`/appointments?date=${encodeURIComponent(selectedDate)}`}
+            className="font-bold text-berry underline hover:no-underline"
+          >
+            Show All Appointments
+          </Link>
+        </div>
       )}
 
       {/* Action Bar: Staff Booking + Missed-Visit Sweep + Public Waiting Screen Link */}

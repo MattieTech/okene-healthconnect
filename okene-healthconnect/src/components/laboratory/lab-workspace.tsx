@@ -188,20 +188,41 @@ export function LabWorkspace({
   });
 
   return (
-    <div className="space-y-6">
+    <div data-tour="lab-workspace" className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setFilter("pending")}
+          className={`cursor-pointer rounded-3xl border bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+            filter === "pending" ? "border-berry ring-1 ring-berry/25" : "border-line"
+          }`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Pending / Active Queue</p>
           <p className="mt-2 text-3xl font-extrabold text-ink">{data.pending_count}</p>
-        </div>
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+          <p className="mt-1 text-[11px] font-semibold text-berry">Click to filter pending →</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter("completed")}
+          className={`cursor-pointer rounded-3xl border bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+            filter === "completed" ? "border-berry ring-1 ring-berry/25" : "border-line"
+          }`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Completed Results</p>
           <p className="mt-2 text-3xl font-extrabold text-berry">{data.completed_count ?? 0}</p>
-        </div>
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+          <p className="mt-1 text-[11px] font-semibold text-berry">Click to filter completed →</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter("abnormal")}
+          className={`cursor-pointer rounded-3xl border bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+            filter === "abnormal" ? "border-berry ring-1 ring-berry/25" : "border-line"
+          }`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Abnormal Alerts</p>
           <p className="mt-2 text-3xl font-extrabold text-rose-600">{data.abnormal_count}</p>
-        </div>
+          <p className="mt-1 text-[11px] font-semibold text-berry">Click to filter abnormal →</p>
+        </button>
       </div>
 
       {data.deidentified_mode ? (

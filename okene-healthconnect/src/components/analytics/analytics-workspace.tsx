@@ -351,7 +351,7 @@ export function AnalyticsWorkspace({
   }
 
   return (
-    <div className="space-y-6">
+    <div data-tour="analytics-workspace" className="space-y-6">
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -435,20 +435,33 @@ export function AnalyticsWorkspace({
               <p className="text-xs font-semibold text-muted">Average Waiting Time</p>
               <p className="mt-2 text-3xl font-extrabold text-berry">{report.summary.average_waiting_minutes} min</p>
             </div>
-            <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+            <Link
+              href="/consultations"
+              className="rounded-3xl border border-line bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40"
+            >
               <p className="text-xs font-semibold text-muted">Consultations Completed</p>
               <p className="mt-2 text-3xl font-extrabold text-ink">{report.summary.consultations_count}</p>
-            </div>
-            <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+              <p className="mt-1 text-[11px] font-semibold text-berry">Open consultations →</p>
+            </Link>
+            <Link
+              href="/child-health"
+              className="rounded-3xl border border-line bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40"
+            >
               <p className="text-xs font-semibold text-muted">NPI Vaccines Administered</p>
               <p className="mt-2 text-3xl font-extrabold text-emerald-700">
                 {report.summary.immunisations_administered}
               </p>
-            </div>
-            <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+              <p className="mt-1 text-[11px] font-semibold text-berry">Open child health →</p>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setTab("stock")}
+              className="cursor-pointer rounded-3xl border border-line bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40"
+            >
               <p className="text-xs font-semibold text-muted">Low-Stock Medicine Batches</p>
               <p className="mt-2 text-3xl font-extrabold text-rose-600">{report.summary.low_stock_batches}</p>
-            </div>
+              <p className="mt-1 text-[11px] font-semibold text-berry">View stock forecast →</p>
+            </button>
           </div>
 
           <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">

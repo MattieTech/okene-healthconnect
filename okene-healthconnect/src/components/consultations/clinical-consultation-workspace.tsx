@@ -49,7 +49,7 @@ export function ClinicalConsultationWorkspace({
   return (
     <div className="space-y-6">
       {/* 1. Triage Vital Signs Capture (Nurses/Midwives & Clinicians) */}
-      <section className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6">
+      <section data-tour="consultations-workspace" className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-2xl bg-blush text-berry">

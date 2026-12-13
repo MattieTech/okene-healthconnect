@@ -101,7 +101,10 @@ export async function RoleWorkspaceShell({
         )}
 
         <Reveal>
-          <section className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6">
+          <section
+            data-tour="staff-welcome-card"
+            className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6"
+          >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4 max-w-2xl">
               <div className="hidden shrink-0 sm:block">
@@ -176,7 +179,8 @@ export async function RoleWorkspaceShell({
           </div>
 
           {overview && overview.metrics.length > 0 && (
-            <StaggerGroup className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4" stagger={0.055}>
+            <div data-tour="staff-metrics-grid" className="mt-5">
+              <StaggerGroup className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4" stagger={0.055}>
               {overview.metrics.map((metric) => (
                 <StaggerItem key={metric.label}>
                   {metric.href ? (
@@ -213,6 +217,7 @@ export async function RoleWorkspaceShell({
                 </StaggerItem>
               ))}
             </StaggerGroup>
+            </div>
           )}
         </section>
         </Reveal>
@@ -277,7 +282,10 @@ export async function RoleWorkspaceShell({
         )}
 
         {overview?.audit_integrity && (
-          <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7">
+          <section
+            data-tour="staff-audit-banner"
+            className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7"
+          >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3.5">
                 <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
@@ -308,7 +316,7 @@ export async function RoleWorkspaceShell({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div data-tour="staff-directory-grid" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
                 show: canManageStaff,
@@ -430,6 +438,7 @@ export async function RoleWorkspaceShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    data-tour={`dir-card-${item.href}`}
                     className="group flex items-start gap-3 rounded-2xl border border-line bg-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-soft"
                   >
                     <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-berry transition-colors group-hover:bg-berry group-hover:text-white">

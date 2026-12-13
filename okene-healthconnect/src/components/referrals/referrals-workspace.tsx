@@ -192,20 +192,41 @@ export function ReferralsWorkspace({
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3 print:hidden">
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setFilter("all")}
+          className={`cursor-pointer rounded-3xl border bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+            filter === "all" ? "border-berry ring-1 ring-berry/25" : "border-line"
+          }`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Total Electronic Referrals</p>
           <p className="mt-2 text-3xl font-extrabold text-ink">{data.total_referrals}</p>
-        </div>
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+          <p className="mt-1 text-[11px] font-semibold text-berry">Click to view all →</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter("completed")}
+          className={`cursor-pointer rounded-3xl border bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+            filter === "completed" ? "border-berry ring-1 ring-berry/25" : "border-line"
+          }`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Counter-Referrals Closed</p>
           <p className="mt-2 text-3xl font-extrabold text-emerald-700">
             {data.completed_counter_referrals ?? 0}
           </p>
-        </div>
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+          <p className="mt-1 text-[11px] font-semibold text-berry">Click to filter closed →</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter("did_not_attend")}
+          className={`cursor-pointer rounded-3xl border bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40 ${
+            filter === "did_not_attend" ? "border-berry ring-1 ring-berry/25" : "border-line"
+          }`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Did Not Attend (Follow-Up)</p>
           <p className="mt-2 text-3xl font-extrabold text-rose-600">{data.did_not_attend_count ?? 0}</p>
-        </div>
+          <p className="mt-1 text-[11px] font-semibold text-berry">Click to filter defaulters →</p>
+        </button>
       </div>
 
       {printItem && (

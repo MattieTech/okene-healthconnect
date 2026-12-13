@@ -118,7 +118,7 @@ export function PatientAppointmentsView({
   const activeStep = bookState.status === "success" ? 3 : selectedService && selectedDate ? 3 : selectedService ? 2 : 1;
 
   return (
-    <div className="space-y-6">
+    <div data-tour="patient-appointments-workspace" className="space-y-6">
       {/* Book Appointment Form */}
       <Reveal>
         <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7">

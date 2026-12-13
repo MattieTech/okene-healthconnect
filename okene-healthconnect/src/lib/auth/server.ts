@@ -11,6 +11,19 @@ export type AssignedFacilityItem = {
   lga: string;
 };
 
+export type GuidedTourStatus = "not_started" | "in_progress" | "completed" | "skipped";
+
+export type GuidedTourRoleProgress = {
+  status: GuidedTourStatus;
+  current_step: number;
+  total_steps?: number;
+  completed_at?: string | null;
+  skipped_at?: string | null;
+  updated_at?: string;
+};
+
+export type GuidedTourProgressMap = Partial<Record<UserRole, GuidedTourRoleProgress>>;
+
 export type UserProfileSummary = {
   id: string;
   role: UserRole;
@@ -34,6 +47,7 @@ export type UserProfileSummary = {
   patientNumber: string | null;
   permissions: string[];
   onboardingCompleted: boolean;
+  guidedTourProgress: GuidedTourProgressMap;
   isActive: boolean;
 };
 
@@ -60,6 +74,7 @@ type RawApiUser = {
   patient_number?: string | null;
   permissions?: string[];
   onboarding_completed?: boolean;
+  guided_tour_progress?: Record<string, GuidedTourRoleProgress>;
   is_active?: boolean;
 };
 
@@ -101,6 +116,10 @@ export function mapApiUserToSummary(raw: RawApiUser): UserProfileSummary | null 
     patientNumber: raw.patient_number ?? null,
     permissions: Array.isArray(raw.permissions) ? raw.permissions : [],
     onboardingCompleted: Boolean(raw.onboarding_completed),
+    guidedTourProgress:
+      raw.guided_tour_progress && typeof raw.guided_tour_progress === "object"
+        ? (raw.guided_tour_progress as GuidedTourProgressMap)
+        : {},
     isActive: raw.is_active ?? true,
   };
 }

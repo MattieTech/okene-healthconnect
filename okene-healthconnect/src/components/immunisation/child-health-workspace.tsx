@@ -185,18 +185,30 @@ export function ChildHealthWorkspace({
     <div className="space-y-6">
       {/* Summary KPIs */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <a
+          href="#children-registry"
+          className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-bold text-muted uppercase">Under-5 Children Registered</p>
           <p className="mt-1.5 text-3xl font-extrabold text-ink">{children.length}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+          <p className="mt-1 text-[11px] font-semibold text-berry">View child profiles ↓</p>
+        </a>
+        <a
+          href="#defaulter-tracking"
+          className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-bold text-muted uppercase">Overdue Immunisation Doses</p>
           <p className="mt-1.5 text-3xl font-extrabold text-berry">{overdueVaccines.length}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+          <p className="mt-1 text-[11px] font-semibold text-berry">View overdue defaulters ↓</p>
+        </a>
+        <a
+          href="#defaulter-tracking"
+          className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-bold text-muted uppercase">CHW Defaulter Follow-Up Tasks</p>
           <p className="mt-1.5 text-3xl font-extrabold text-ink">{tasks.length}</p>
-        </div>
+          <p className="mt-1 text-[11px] font-semibold text-berry">View follow-up tasks ↓</p>
+        </a>
       </section>
 
       {/* Register Child + Growth & MUAC Assessment */}
@@ -264,7 +276,7 @@ export function ChildHealthWorkspace({
       )}
 
       {/* Immunisation Defaulter Tracking & CHW Follow-Up Loop */}
-      <section className="rounded-3xl border border-line bg-white p-6 shadow-soft">
+      <section id="defaulter-tracking" className="rounded-3xl border border-line bg-white p-6 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="size-5 text-berry" />
@@ -307,7 +319,7 @@ export function ChildHealthWorkspace({
 
       {/* Child NPI Vaccination Cards */}
       {children.length > 0 && (
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-soft">
+        <section id="children-registry" className="rounded-3xl border border-line bg-white p-6 shadow-soft">
           <div className="flex items-center gap-2">
             <Syringe className="size-5 text-berry" />
             <h2 className="text-lg font-bold text-ink">Under-5 Child Profiles &amp; NPI Vaccination Cards</h2>

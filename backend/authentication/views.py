@@ -22,6 +22,7 @@ from patients.models import PatientContact
 from .models import PasswordResetOtp, User, UserRole, normalize_nigerian_phone
 from .permissions import HasRolePermission
 from .serializers import (
+    GuidedTourProgressSerializer,
     LoginRequestSerializer,
     PatientOnboardingSerializer,
     PatientRegistrationSerializer,
@@ -314,6 +315,65 @@ class CurrentUserProfileView(APIView):
     def get(self, request):
         user = User.objects.select_related("facility", "patient_record").get(pk=request.user.pk)
         return Response({"user": UserProfileSerializer(user).data})
+
+
+class GuidedTourProgressView(APIView):
+    """GET/POST/PATCH /api/v1/auth/guided-tour/ — Persists per-user, per-role guided tour onboarding state."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user: User = request.user
+        progress = user.guided_tour_progress if isinstance(user.guided_tour_progress, dict) else {}
+        return Response({"guided_tour_progress": progress})
+
+    def post(self, request):
+        return self._update_progress(request)
+
+    def patch(self, request):
+        return self._update_progress(request)
+
+    def _update_progress(self, request):
+        serializer = GuidedTourProgressSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user: User = request.user
+        data = serializer.validated_data
+
+        target_role = data.get("role") or user.role
+        if target_role not in user.all_roles and target_role != user.role:
+            return Response(
+                {"detail": "You do not have access to this role's onboarding tour."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        progress = dict(user.guided_tour_progress) if isinstance(user.guided_tour_progress, dict) else {}
+        now_iso = timezone.now().isoformat()
+        prev_entry = progress.get(target_role, {}) if isinstance(progress.get(target_role), dict) else {}
+
+        new_status = data["status"]
+        entry = {
+            "status": new_status,
+            "current_step": 0 if new_status == "not_started" else data.get("current_step", 0),
+            "total_steps": data.get("total_steps", prev_entry.get("total_steps", 0)),
+            "completed_at": now_iso if new_status == "completed" else (None if new_status == "not_started" else prev_entry.get("completed_at")),
+            "skipped_at": now_iso if new_status == "skipped" else (None if new_status in ("not_started", "completed") else prev_entry.get("skipped_at")),
+            "updated_at": now_iso,
+        }
+        progress[target_role] = entry
+        user.guided_tour_progress = progress
+        user.save(update_fields=["guided_tour_progress", "updated_at"])
+
+        if new_status in ("completed", "skipped", "not_started"):
+            record_audit_event(
+                request=request,
+                actor=user,
+                action=f"GUIDED_TOUR_{new_status.upper()}",
+                entity_type="User",
+                entity_id=str(user.id),
+                details={"role": target_role, "current_step": entry["current_step"]},
+            )
+
+        return Response({"guided_tour_progress": progress, "role_progress": entry})
 
 
 class LogoutView(APIView):

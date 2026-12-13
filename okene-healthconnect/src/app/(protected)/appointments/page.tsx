@@ -85,6 +85,7 @@ async function StaffAppointmentsContent({ searchParams }: { searchParams: Search
           isClinical={isClinical}
           todayIso={todayIso}
           selectedDate={selectedDate}
+          activeStatus={statusFilter}
         />
       </main>
     </div>

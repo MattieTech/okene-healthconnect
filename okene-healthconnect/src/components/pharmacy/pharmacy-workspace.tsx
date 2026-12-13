@@ -102,32 +102,48 @@ export function PharmacyWorkspace({
   const pendingRx = prescriptions.filter((r) => r.status === "pending" || r.status === "partially_dispensed");
 
   return (
-    <div className="space-y-6">
+    <div data-tour="pharmacy-workspace" className="space-y-6">
       {/* KPIs */}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <a
+          href="#rx-queue"
+          className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-bold text-muted uppercase">Pending Prescriptions</p>
           <p className="mt-1.5 text-3xl font-extrabold text-berry">{pendingRx.length}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+          <p className="mt-1 text-[11px] font-semibold text-berry">View queue ↓</p>
+        </a>
+        <a
+          href="#stock-report"
+          className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-bold text-muted uppercase">Low-Stock Medicines</p>
           <p className="mt-1.5 text-3xl font-extrabold text-berry">{report?.low_stock_drugs_count ?? 0}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+          <p className="mt-1 text-[11px] font-semibold text-berry">View stock report ↓</p>
+        </a>
+        <a
+          href="#stock-report"
+          className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-bold text-muted uppercase">Stock-Out Alerts (&le;14d)</p>
           <p className="mt-1.5 text-3xl font-extrabold text-ink">{report?.critical_stockout_warnings ?? 0}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+          <p className="mt-1 text-[11px] font-semibold text-berry">View forecasts ↓</p>
+        </a>
+        <a
+          href="#stock-report"
+          className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-bold text-muted uppercase">Near-Expiry / Expired</p>
           <p className="mt-1.5 text-3xl font-extrabold text-ink">
             {(report?.near_expiry_count ?? 0) + (report?.expired_count ?? 0)}
           </p>
-        </div>
+          <p className="mt-1 text-[11px] font-semibold text-berry">View batches ↓</p>
+        </a>
       </section>
 
       {/* Prescription Dispensing Queue */}
       {prescriptions.length > 0 && (
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-soft">
+        <section id="rx-queue" className="rounded-3xl border border-line bg-white p-6 shadow-soft">
           <div className="flex items-center gap-2">
             <Pill className="size-5 text-berry" />
             <h2 className="text-lg font-bold text-ink">Electronic Prescriptions &amp; FEFO Dispensing ({prescriptions.length})</h2>
@@ -159,7 +175,7 @@ export function PharmacyWorkspace({
 
       {/* Predictive Drug Stock Management */}
       {report && (
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-soft">
+        <section id="stock-report" className="rounded-3xl border border-line bg-white p-6 shadow-soft">
           <div className="flex items-center gap-2">
             <TrendingDown className="size-5 text-berry" />
             <div>

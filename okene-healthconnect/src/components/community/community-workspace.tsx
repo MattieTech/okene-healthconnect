@@ -143,24 +143,36 @@ export function CommunityWorkspace({
   }
 
   return (
-    <div className="space-y-6">
+    <div data-tour="community-workspace" className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+        <a
+          href="#household-visits"
+          className="rounded-3xl border border-line bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Households Registered</p>
           <p className="mt-2 text-3xl font-extrabold text-ink">{households.total_households}</p>
-        </div>
+          <p className="mt-1 text-[11px] font-semibold text-berry">View household records ↓</p>
+        </a>
         <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">ITN Mosquito Net Coverage</p>
           <p className="mt-2 text-3xl font-extrabold text-emerald-700">{households.mosquito_net_coverage_pct}%</p>
         </div>
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+        <a
+          href="#household-visits"
+          className="rounded-3xl border border-line bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">CHW Household Visits</p>
           <p className="mt-2 text-3xl font-extrabold text-berry">{households.total_visits}</p>
-        </div>
-        <div className="rounded-3xl border border-line bg-white p-5 shadow-xs">
+          <p className="mt-1 text-[11px] font-semibold text-berry">View recent visits ↓</p>
+        </a>
+        <a
+          href="#community-outreaches"
+          className="rounded-3xl border border-line bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-berry/40"
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Outreach People Screened</p>
           <p className="mt-2 text-3xl font-extrabold text-ink">{outreaches.total_screened}</p>
-        </div>
+          <p className="mt-1 text-[11px] font-semibold text-berry">View outreaches ↓</p>
+        </a>
       </div>
 
       {households.deidentified_mode ? (
@@ -462,7 +474,7 @@ export function CommunityWorkspace({
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+        <section id="community-outreaches" className="rounded-3xl border border-line bg-white p-6 shadow-xs">
           <h2 className="text-base font-bold text-ink">Community Outreaches ({outreaches.results.length})</h2>
           {outreaches.results.length === 0 ? (
             <p className="mt-4 text-sm text-muted">No outreaches scheduled yet.</p>
@@ -488,7 +500,7 @@ export function CommunityWorkspace({
         </section>
 
         {!households.deidentified_mode && (
-          <section className="rounded-3xl border border-line bg-white p-6 shadow-xs">
+          <section id="household-visits" className="rounded-3xl border border-line bg-white p-6 shadow-xs">
             <h2 className="text-base font-bold text-ink">Recent Household Visits ({visits?.results.length ?? 0})</h2>
             {!visits || visits.results.length === 0 ? (
               <p className="mt-4 text-sm text-muted">No household visits logged yet.</p>

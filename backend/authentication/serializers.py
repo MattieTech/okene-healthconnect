@@ -102,16 +102,6 @@ class PatientRegistrationSerializer(serializers.Serializer):
             )
         return normalized
 
-
-class GuidedTourProgressSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=UserRole.choices, required=False)
-    status = serializers.ChoiceField(
-        choices=["not_started", "in_progress", "completed", "skipped"],
-        required=True,
-    )
-    current_step = serializers.IntegerField(min_value=0, max_value=100, required=False, default=0)
-    total_steps = serializers.IntegerField(min_value=0, max_value=100, required=False)
-
     def validate_email(self, value: str) -> str | None:
         cleaned = value.strip().lower()
         if not cleaned:
@@ -197,16 +187,6 @@ class PatientOnboardingSerializer(serializers.Serializer):
         return normalized
 
 
-class GuidedTourProgressSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=UserRole.choices, required=False)
-    status = serializers.ChoiceField(
-        choices=["not_started", "in_progress", "completed", "skipped"],
-        required=True,
-    )
-    current_step = serializers.IntegerField(min_value=0, max_value=100, required=False, default=0)
-    total_steps = serializers.IntegerField(min_value=0, max_value=100, required=False)
-
-
 class StaffProvisionSerializer(serializers.Serializer):
     """Used by System Administrators and PHC Administrators to create authorised staff accounts."""
 
@@ -256,16 +236,6 @@ class StaffProvisionSerializer(serializers.Serializer):
         if User.objects.filter(phone=normalized).exists():
             raise serializers.ValidationError("A user with this phone number already exists.")
         return normalized
-
-
-class GuidedTourProgressSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=UserRole.choices, required=False)
-    status = serializers.ChoiceField(
-        choices=["not_started", "in_progress", "completed", "skipped"],
-        required=True,
-    )
-    current_step = serializers.IntegerField(min_value=0, max_value=100, required=False, default=0)
-    total_steps = serializers.IntegerField(min_value=0, max_value=100, required=False)
 
 
 class StaffUpdateSerializer(serializers.Serializer):

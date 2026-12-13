@@ -45,22 +45,24 @@ async function PatientRegistryWorkspace({ searchParams }: { searchParams: Search
       <WorkspaceHeader profile={profile} activeNav="patients" />
 
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-5 py-8 sm:px-8 sm:py-10">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
-            <Users className="size-3.5" aria-hidden="true" />
-            Patient Registry &amp; Health Records
-          </span>
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Patient Registration, QR Lookup &amp; Health Records
-          </h1>
-          <p className="mt-1.5 text-sm text-muted">
-            Search patients at {profile.facilityName ?? "Okene LGA PHCs"}, scan opaque QR patient cards, or issue new{" "}
-            <code className="font-mono text-berry">OKN-PHC-YYYY-NNNNNN</code> digital cards.
-          </p>
-        </div>
+        <div data-tour="patients-workspace" className="space-y-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3.5 py-1 text-xs font-bold text-berry">
+              <Users className="size-3.5" aria-hidden="true" />
+              Patient Registry &amp; Health Records
+            </span>
+            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+              Patient Registration, QR Lookup &amp; Health Records
+            </h1>
+            <p className="mt-1.5 text-sm text-muted">
+              Search patients at {profile.facilityName ?? "Okene LGA PHCs"}, scan opaque QR patient cards, or issue new{" "}
+              <code className="font-mono text-berry">OKN-PHC-YYYY-NNNNNN</code> digital cards.
+            </p>
+          </div>
 
-        {/* Instant QR Card Scanner Lookup */}
-        <QrLookupBar />
+          {/* Instant QR Card Scanner Lookup */}
+          <QrLookupBar />
+        </div>
 
         {/* Staff-Assisted Walk-In Registration (Records Officer, Nurse/Midwife, Clinician) */}
         {canRegister && <WalkInRegisterPanel canRecordClinical={canRecordClinical} />}

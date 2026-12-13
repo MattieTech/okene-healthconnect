@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -9,6 +9,7 @@ import {
   BookOpen,
   Building2,
   CalendarClock,
+  Compass,
   FileText,
   Home,
   LayoutDashboard,
@@ -31,6 +32,7 @@ import { Logo } from "@/components/brand/logo";
 import { GlobalCallAndNotificationBar } from "@/components/telehealth/global-call-and-notification-bar";
 import { routes } from "@/config/site";
 import { signOutAction } from "@/lib/auth/actions";
+import { dispatchTourEvent, TOUR_EVENTS } from "@/lib/tour/tour-events";
 import {
   ANALYTICS_ROLES,
   APPOINTMENT_STAFF_ROLES,
@@ -264,6 +266,18 @@ export function WorkspaceHeader({
   const [selectedGroupId, setSelectedGroupId] = useState<string>(detectedGroupId);
   const currentGroup = visibleGroups.find((g) => g.id === selectedGroupId) ?? visibleGroups[0];
 
+  useEffect(() => {
+    const handleSelectGroup = (e: Event) => {
+      const custom = e as CustomEvent<{ groupId?: string }>;
+      const targetId = custom.detail?.groupId;
+      if (targetId && visibleGroups.some((g) => g.id === targetId)) {
+        setSelectedGroupId(targetId);
+      }
+    };
+    window.addEventListener(TOUR_EVENTS.SELECT_NAV_GROUP, handleSelectGroup);
+    return () => window.removeEventListener(TOUR_EVENTS.SELECT_NAV_GROUP, handleSelectGroup);
+  }, [visibleGroups]);
+
   const fullName = `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim() || profile.email || "User";
 
   return (
@@ -276,7 +290,11 @@ export function WorkspaceHeader({
             <Logo />
           </div>
 
-          <nav aria-label="Primary sections" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
+          <nav
+            aria-label="Primary sections"
+            data-tour="workspace-primary-nav"
+            className="hidden items-center gap-0.5 lg:flex xl:gap-1"
+          >
             {visibleGroups.map((group) => {
               const isActive = group.id === currentGroup?.id;
               return (
@@ -299,6 +317,18 @@ export function WorkspaceHeader({
 
           <div className="flex shrink-0 items-center gap-2">
             <GlobalCallAndNotificationBar currentUserId={profile.id} />
+
+            <button
+              type="button"
+              data-tour="workspace-help-trigger"
+              onClick={() => dispatchTourEvent(TOUR_EVENTS.OPEN_HELP)}
+              aria-label="Take a Tour and Help"
+              title="Help & Guided Tutorials"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-berry/25 bg-soft px-2.5 text-xs font-bold text-berry transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:px-3"
+            >
+              <Compass className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Take a Tour</span>
+            </button>
 
             <div
               title={fullName}
@@ -324,6 +354,7 @@ export function WorkspaceHeader({
 
             <button
               type="button"
+              data-tour="mobile-menu-button"
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label="Toggle workspace menu"
               className="inline-flex size-9 items-center justify-center rounded-full border border-line bg-white text-ink lg:hidden"
@@ -393,7 +424,7 @@ export function WorkspaceHeader({
                 </div>
               ))}
 
-              <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-blush text-xs font-extrabold text-berry">
                     {getInitials(profile)}
@@ -404,15 +435,29 @@ export function WorkspaceHeader({
                   </div>
                 </div>
 
-                <form action={signOutAction}>
+                <div className="flex items-center gap-2">
                   <button
-                    type="submit"
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100"
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      dispatchTourEvent(TOUR_EVENTS.OPEN_HELP);
+                    }}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-berry/25 bg-soft px-3.5 text-xs font-bold text-berry transition-colors hover:bg-blush"
                   >
-                    <LogOut className="size-3.5" aria-hidden="true" />
-                    <span>Sign out</span>
+                    <Compass className="size-3.5" aria-hidden="true" />
+                    <span>Take a Tour</span>
                   </button>
-                </form>
+
+                  <form action={signOutAction}>
+                    <button
+                      type="submit"
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100"
+                    >
+                      <LogOut className="size-3.5" aria-hidden="true" />
+                      <span>Sign out</span>
+                    </button>
+                  </form>
+                </div>
               </div>
             </div>
           </div>

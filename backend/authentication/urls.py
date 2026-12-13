@@ -2,6 +2,7 @@ from django.urls import path
 from .views import (
     ActiveUserTokenRefreshView,
     CurrentUserProfileView,
+    GuidedTourProgressView,
     LogoutView,
     PasswordRecoveryRequestView,
     PasswordRecoveryVerifyOtpView,
@@ -30,6 +31,7 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="auth-logout"),
     path("presence/", PresenceHeartbeatView.as_view(), name="auth-presence"),
     path("me/", CurrentUserProfileView.as_view(), name="auth-me"),
+    path("guided-tour/", GuidedTourProgressView.as_view(), name="auth-guided-tour"),
     path("password-recovery/", PasswordRecoveryRequestView.as_view(), name="auth-password-recovery"),
     path("password-recovery/verify/", PasswordRecoveryVerifyOtpView.as_view(), name="auth-password-recovery-verify"),
     path("password-update/", UpdatePasswordView.as_view(), name="auth-password-update"),

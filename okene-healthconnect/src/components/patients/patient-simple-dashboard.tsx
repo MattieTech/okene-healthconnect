@@ -14,6 +14,7 @@ import {
   UserCog,
 } from "lucide-react";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/scroll-reveal";
+import { TourTriggerButton } from "@/components/tour/tour-trigger-button";
 import { WorkspaceHeader } from "@/components/workspace/workspace-header";
 import { routes, siteConfig } from "@/config/site";
 import type { AppointmentItem } from "@/lib/appointments/types";
@@ -62,6 +63,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
 
   const mainActions = [
     {
+      tourId: "patient-action-book",
       title: "Book an Appointment",
       description: "Pick a health centre, date, and time for your check-up.",
       href: routes.patientAppointments,
@@ -69,6 +71,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
       accent: "bg-berry text-white",
     },
     {
+      tourId: "patient-action-appointments",
       title: "My Appointments",
       description: "See your booked visits, change a date, or check your queue number.",
       href: `${routes.patientAppointments}#my-appointments`,
@@ -76,6 +79,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
       accent: "bg-blush text-berry",
     },
     {
+      tourId: "patient-action-telehealth",
       title: "Talk to a Healthcare Provider",
       description: "Send a message, voice note, or start a call with a nurse or doctor.",
       href: routes.telehealth,
@@ -83,6 +87,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
       accent: "bg-blush text-berry",
     },
     {
+      tourId: "patient-action-records",
       title: "My Health Records",
       description: "Open your health summary, child records, and QR Health Card.",
       href: routes.patientRecords,
@@ -90,6 +95,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
       accent: "bg-blush text-berry",
     },
     {
+      tourId: "patient-action-centres",
       title: "Find a Health Facility",
       description: "See Primary Healthcare Centres open near you in Okene LGA.",
       href: routes.centres,
@@ -97,6 +103,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
       accent: "bg-blush text-berry",
     },
     {
+      tourId: "patient-action-help",
       title: "Get Help",
       description: "Read simple step-by-step instructions or call our support line.",
       href: "#patient-help",
@@ -136,7 +143,10 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 sm:px-8 sm:py-8">
         {/* 1. Welcome Section */}
         <Reveal>
-          <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-8">
+          <section
+            data-tour="patient-welcome-card"
+            className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-8"
+          >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
@@ -178,6 +188,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
                 <StaggerItem key={action.title}>
                   <Link
                     href={action.href}
+                    data-tour={action.tourId}
                     className="group flex h-full flex-col justify-between rounded-3xl border border-line bg-white p-5 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-lift active:scale-[0.99] sm:p-6"
                   >
                     <div>
@@ -209,6 +220,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
         {/* 3. Upcoming Appointment */}
         <Reveal delay={0.05}>
           <section
+            data-tour="patient-upcoming-appointment"
             aria-labelledby="upcoming-apt-heading"
             className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7"
           >
@@ -365,6 +377,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
                 <MapPin className="size-4 text-berry" aria-hidden="true" />
                 <span>See All Okene Clinics</span>
               </Link>
+              <TourTriggerButton label="Take a Guided Tour" />
             </div>
           </section>
         </Reveal>
