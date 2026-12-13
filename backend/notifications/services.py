@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import timedelta
 from django.utils import timezone
 
-from notifications.delivery import send_email_message, send_sms_message
+from notifications.delivery import send_email_message, send_sms_message, send_web_push_to_user
 from notifications.models import Notification, NotificationPreference
 from patients.models import Patient, PatientConsent
 
@@ -86,6 +86,20 @@ def dispatch_event_notification(
             sent_at=now,
         )
         created.append(in_app)
+
+    if recipient_user is not None and notification_type in ("incoming_call", "new_message"):
+        visit_id = None
+        if action_url and "session=" in action_url:
+            visit_id = action_url.split("session=")[-1].split("&")[0]
+        send_web_push_to_user(
+            recipient_user,
+            title=subject or "Okene HealthConnect",
+            body=message[:180],
+            url=action_url or "/telehealth",
+            notif_type=notification_type,
+            call_id=dedup_key.split(":")[-1] if notification_type == "incoming_call" and dedup_key else None,
+            visit_id=visit_id,
+        )
 
     external_consent = _patient_allows_external_reminders(patient)
     if send_email and external_consent and (pref is None or pref.email_enabled):

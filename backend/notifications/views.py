@@ -1,3 +1,4 @@
+import os
 from django.db.models import Avg, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -8,7 +9,7 @@ from rest_framework.views import APIView
 from audit.services import record_audit_event
 from facilities.models import Facility
 from notifications.delivery import send_email_message, send_sms_message
-from notifications.models import HealthEducationArticle, Notification, NotificationPreference, PatientFeedback
+from notifications.models import HealthEducationArticle, Notification, NotificationPreference, PatientFeedback, PushSubscription
 from notifications.services import get_or_create_preferences, retry_notification_delivery
 from notifications.serializers import (
     HealthEducationArticleSerializer,
@@ -232,6 +233,31 @@ class NotificationPreferenceView(APIView):
                 "updated_at": pref.updated_at.isoformat(),
             }
         )
+
+
+class PushVapidKeyView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({"public_key": os.getenv("VAPID_PUBLIC_KEY", "").strip()})
+
+
+class PushSubscribeView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        endpoint = str(request.data.get("endpoint", "")).strip()
+        keys = request.data.get("keys") or {}
+        p256dh = str(keys.get("p256dh", "")).strip()
+        auth = str(keys.get("auth", "")).strip()
+        if not endpoint or not p256dh or not auth:
+            return Response({"detail": "Invalid push subscription payload."}, status=status.HTTP_400_BAD_REQUEST)
+
+        PushSubscription.objects.update_or_create(
+            endpoint=endpoint,
+            defaults={"user": request.user, "p256dh": p256dh, "auth": auth},
+        )
+        return Response({"subscribed": True}, status=status.HTTP_201_CREATED)
 
 
 class PatientFeedbackListAndCreateView(APIView):

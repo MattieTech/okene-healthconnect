@@ -94,6 +94,24 @@ class NotificationPreference(models.Model):
         db_table = "notification_preferences"
 
 
+class PushSubscription(models.Model):
+    """Web Push (VAPID) subscription for background/closed-tab call & message alerts."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_subscriptions"
+    )
+    endpoint = models.TextField(unique=True)
+    p256dh = models.TextField()
+    auth = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "push_subscriptions"
+        ordering = ["-updated_at"]
+
+
 class PatientFeedback(models.Model):
     """Patient feedback & service quality monitoring across 6 HOD Section 5.5 dimensions."""
 

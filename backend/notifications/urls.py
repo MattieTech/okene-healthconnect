@@ -8,6 +8,8 @@ from notifications.views import (
     NotificationRetryView,
     NotificationSendView,
     PatientFeedbackListAndCreateView,
+    PushSubscribeView,
+    PushVapidKeyView,
 )
 
 urlpatterns = [
@@ -18,5 +20,7 @@ urlpatterns = [
     path("inbox/<uuid:pk>/read/", NotificationMarkReadView.as_view(), name="notification-read"),
     path("inbox/<uuid:pk>/retry/", NotificationRetryView.as_view(), name="notification-retry"),
     path("preferences/", NotificationPreferenceView.as_view(), name="notification-preferences"),
+    path("push-vapid-key/", PushVapidKeyView.as_view(), name="push-vapid-key"),
+    path("push-subscribe/", PushSubscribeView.as_view(), name="push-subscribe"),
     path("feedback/", PatientFeedbackListAndCreateView.as_view(), name="patient-feedback"),
 ]

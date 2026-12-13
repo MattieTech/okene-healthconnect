@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  BellRing,
   CheckCheck,
   Languages,
+  MessageSquare,
   Phone,
   PhoneIncoming,
   PhoneOff,
@@ -39,6 +41,69 @@ type Prefs = {
   preferred_language: "en" | "ebira";
 };
 
+function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray.buffer;
+}
+
+function playTone(freq1: number, freq2: number, durationSec = 0.16) {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec * 2);
+    gain.connect(ctx.destination);
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(freq1, now);
+    osc1.connect(gain);
+    osc1.start(now);
+    osc1.stop(now + durationSec);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(freq2, now + durationSec);
+    osc2.connect(gain);
+    osc2.start(now + durationSec);
+    osc2.stop(now + durationSec * 2);
+
+    setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 600);
+  } catch {
+    // Autoplay policy may block audio until first user gesture
+  }
+}
+
+async function showBrowserNotification(
+  title: string,
+  options: NotificationOptions & { actions?: { action: string; title: string }[] },
+) {
+  if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") {
+    return;
+  }
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification(title, options);
+      return;
+    }
+    new Notification(title, options);
+  } catch {
+    // Ignore if blocked by OS/browser
+  }
+}
+
 export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId: string }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -49,8 +114,14 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [incomingCall, setIncomingCall] = useState<TelehealthCallItem | null>(null);
   const [acceptedCall, setAcceptedCall] = useState<TelehealthCallItem | null>(null);
+  const [messagePopup, setMessagePopup] = useState<InboxItem | null>(null);
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">("granted");
   const [lang, setLang] = useState<"en" | "ebira">("en");
+
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const initializedInboxRef = useRef(false);
+  const seenNotifIdsRef = useRef<Set<string>>(new Set());
+  const notifiedCallIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     try {
@@ -59,18 +130,65 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
     } catch {
       // Ignore storage errors
     }
-    const onLangChanged = (e: Event) => {
-      const next = (e as CustomEvent<"en" | "ebira">).detail;
-      if (next === "en" || next === "ebira") setLang(next);
-    };
-    window.addEventListener("ohc:lang-changed", onLangChanged);
-    return () => window.removeEventListener("ohc:lang-changed", onLangChanged);
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setNotifPerm("unsupported");
+    } else {
+      setNotifPerm(Notification.permission);
+    }
   }, []);
+
+  const syncWebPushSubscription = useCallback(async () => {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      Notification.permission !== "granted" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      return;
+    }
+    try {
+      const keyRes = await fetch("/api/notifications/push-vapid-key", { cache: "no-store" });
+      if (!keyRes.ok) return;
+      const { public_key } = (await keyRes.json()) as { public_key?: string };
+      if (!public_key) return;
+
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(public_key),
+        });
+      }
+      await fetch("/api/notifications/push-subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sub.toJSON()),
+      });
+    } catch {
+      // Ignore if push service unavailable
+    }
+  }, []);
+
+  useEffect(() => {
+    if (notifPerm === "granted") {
+      void syncWebPushSubscription();
+    }
+  }, [notifPerm, syncWebPushSubscription]);
+
+  async function requestBrowserAlerts() {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    const result = await Notification.requestPermission();
+    setNotifPerm(result);
+    if (result === "granted") {
+      void syncWebPushSubscription();
+    }
+  }
 
   async function toggleLanguage() {
     const next: "en" | "ebira" = lang === "en" ? "ebira" : "en";
     setLang(next);
-    window.dispatchEvent(new CustomEvent("ohc:lang-changed", { detail: next }));
     try {
       localStorage.setItem("okene_lang", next);
     } catch {
@@ -88,12 +206,41 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
       const res = await fetch("/api/notifications/inbox", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { unread_count: number; results: InboxItem[] };
+      const results = data.results ?? [];
       setUnreadCount(data.unread_count ?? 0);
-      setItems(data.results ?? []);
+      setItems(results);
+
+      if (!initializedInboxRef.current) {
+        results.forEach((it) => seenNotifIdsRef.current.add(it.id));
+        initializedInboxRef.current = true;
+        return;
+      }
+
+      const freshUnreadMessages = results.filter(
+        (it) =>
+          !seenNotifIdsRef.current.has(it.id) &&
+          it.delivery_status !== "read" &&
+          it.notification_type === "new_message",
+      );
+      results.forEach((it) => seenNotifIdsRef.current.add(it.id));
+
+      if (freshUnreadMessages.length > 0) {
+        const latest = freshUnreadMessages[0];
+        playTone(660, 880, 0.12);
+        setMessagePopup(latest);
+        if (document.hidden || !pathname.startsWith("/telehealth")) {
+          void showBrowserNotification(latest.subject || "New Telehealth Message", {
+            body: latest.message,
+            icon: "/images/icon-192.png",
+            tag: `msg-${latest.id}`,
+            data: { url: latest.action_url || "/telehealth", type: "new_message" },
+          });
+        }
+      }
     } catch {
       // Ignore transient network errors
     }
-  }, []);
+  }, [pathname]);
 
   const loadPrefs = useCallback(async () => {
     try {
@@ -113,6 +260,27 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
       const data = (await res.json()) as { results?: TelehealthCallItem[] };
       const first = data.results?.[0] ?? null;
       setIncomingCall(first);
+
+      if (first && !notifiedCallIdsRef.current.has(first.id)) {
+        notifiedCallIdsRef.current.add(first.id);
+        const callKind = first.call_type === "video" ? "Video Call" : "Voice Call";
+        void showBrowserNotification(`Incoming ${callKind} — ${first.caller_name}`, {
+          body: `${first.facility_name || "Okene HealthConnect"} · Tap to answer`,
+          icon: "/images/icon-192.png",
+          tag: `call-${first.id}`,
+          requireInteraction: true,
+          actions: [
+            { action: "answer", title: "Answer" },
+            { action: "decline", title: "Decline" },
+          ],
+          data: {
+            url: `/telehealth?session=${first.visit}`,
+            type: "incoming_call",
+            callId: first.id,
+            visitId: first.visit,
+          },
+        });
+      }
     } catch {
       // Ignore
     }
@@ -121,13 +289,23 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
   useEffect(() => {
     void loadInbox();
     void pollIncomingCalls();
-    const inboxTimer = setInterval(() => void loadInbox(), 15_000);
+    const inboxTimer = setInterval(() => void loadInbox(), 5_000);
     const callTimer = setInterval(() => void pollIncomingCalls(), 3_000);
     return () => {
       clearInterval(inboxTimer);
       clearInterval(callTimer);
     };
   }, [loadInbox, pollIncomingCalls]);
+
+  // Repeating ringtone while an incoming call is ringing
+  useEffect(() => {
+    if (!incomingCall || acceptedCall) return;
+    playTone(523.25, 659.25, 0.22);
+    const ringTimer = setInterval(() => {
+      playTone(523.25, 659.25, 0.22);
+    }, 2_200);
+    return () => clearInterval(ringTimer);
+  }, [incomingCall, acceptedCall]);
 
   useEffect(() => {
     if (!open) return;
@@ -146,6 +324,7 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
       void loadInbox();
     }
     setOpen(false);
+    setMessagePopup(null);
     if (item.action_url) {
       router.push(item.action_url);
     }
@@ -186,18 +365,28 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
     setAcceptedCall(call);
   }
 
-  // Avoid duplicate overlay when already on /telehealth with active session handling it,
-  // unless the user accepted from the global listener
   const showGlobalBanner = Boolean(incomingCall && !acceptedCall && !pathname.startsWith("/telehealth"));
 
   return (
     <>
+      {notifPerm === "default" && (
+        <button
+          type="button"
+          onClick={() => void requestBrowserAlerts()}
+          title="Enable background call & message pop-ups"
+          className="hidden h-9 cursor-pointer items-center gap-1.5 rounded-full border border-berry/30 bg-blush/70 px-3 text-[11px] font-bold text-berry transition-colors hover:bg-blush sm:inline-flex"
+        >
+          <BellRing className="size-3.5" aria-hidden="true" />
+          <span>Enable Alerts</span>
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => void toggleLanguage()}
         title="Switch language (English / Ebira)"
         aria-label={`Current language: ${lang === "ebira" ? "Ebira" : "English"}. Click to switch.`}
-        className="hidden h-9 cursor-pointer items-center gap-1 rounded-full border border-line bg-warm px-2.5 text-[11px] font-bold text-ink transition-colors hover:border-berry/40 hover:bg-blush hover:text-berry lg:inline-flex"
+        className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-line bg-warm px-2.5 text-[11px] font-bold text-ink transition-colors hover:border-berry/40 hover:bg-blush hover:text-berry"
       >
         <Languages className="size-3.5" aria-hidden="true" />
         <span>{lang === "ebira" ? "EBIRA" : "EN"}</span>
@@ -233,6 +422,15 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
                 <p className="text-[11px] text-muted">{unreadCount} unread</p>
               </div>
               <div className="flex items-center gap-1.5">
+                {notifPerm === "default" && (
+                  <button
+                    type="button"
+                    onClick={() => void requestBrowserAlerts()}
+                    className="inline-flex h-7 items-center gap-1 rounded-full bg-blush px-2.5 text-[11px] font-bold text-berry sm:hidden"
+                  >
+                    <BellRing className="size-3" /> Enable Alerts
+                  </button>
+                )}
                 {unreadCount > 0 && (
                   <button
                     type="button"
@@ -358,6 +556,41 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
         )}
       </div>
 
+      {/* WhatsApp-style Floating New Message Pop-up */}
+      {messagePopup && !showGlobalBanner && (
+        <div
+          role="status"
+          className="fixed right-4 bottom-20 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-3xl border border-berry/35 bg-white p-4 shadow-xl md:bottom-6"
+        >
+          <div className="flex items-start gap-3">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-2xl bg-blush text-berry">
+              <MessageSquare className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-extrabold text-ink">{messagePopup.subject}</p>
+              <p className="mt-0.5 line-clamp-2 text-xs text-muted">{messagePopup.message}</p>
+              <div className="mt-2.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void markReadAndOpen(messagePopup)}
+                  className="inline-flex h-8 cursor-pointer items-center rounded-full bg-berry px-3.5 text-[11px] font-bold text-white hover:opacity-90"
+                >
+                  Open &amp; Reply
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMessagePopup(null)}
+                  className="inline-flex h-8 cursor-pointer items-center rounded-full border border-line bg-warm px-3 text-[11px] font-semibold text-muted hover:text-ink"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* WhatsApp-style Incoming Call Pop-up */}
       {showGlobalBanner && incomingCall && (
         <div
           role="dialog"

@@ -56,3 +56,70 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: "Okene HealthConnect", body: event.data ? event.data.text() : "" };
+  }
+
+  const title = payload.title || "Okene HealthConnect";
+  const isCall = payload.type === "incoming_call";
+  const options = {
+    body: payload.body || (isCall ? "Incoming telehealth call..." : "You have a new notification."),
+    icon: "/images/icon-192.png",
+    badge: "/images/icon-192.png",
+    tag: payload.tag || (isCall ? `call-${payload.callId || "active"}` : `msg-${Date.now()}`),
+    renotify: true,
+    requireInteraction: isCall,
+    vibrate: isCall ? [300, 150, 300, 150, 300] : [150, 80, 150],
+    actions: isCall
+      ? [
+          { action: "answer", title: "Answer" },
+          { action: "decline", title: "Decline" },
+        ]
+      : [{ action: "open", title: "Open Chat" }],
+    data: {
+      url: payload.url || "/telehealth",
+      type: payload.type || "notification",
+      callId: payload.callId || null,
+      visitId: payload.visitId || null,
+    },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const targetUrl = data.url || "/telehealth";
+
+  if (event.action === "decline" && data.visitId && data.callId) {
+    event.waitUntil(
+      fetch(`/api/telehealth/${encodeURIComponent(data.visitId)}/calls/${encodeURIComponent(data.callId)}/signal`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reject" }),
+      }).catch(() => undefined),
+    );
+    return;
+  }
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ("focus" in client) {
+          client.navigate(targetUrl).catch(() => undefined);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    }),
+  );
+});

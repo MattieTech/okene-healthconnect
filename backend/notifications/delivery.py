@@ -192,3 +192,74 @@ def send_email_message(email: str, subject: str, message: str) -> dict:
     except Exception as exc:
         logger.warning("SMTP dispatch failed: %s", exc)
         return {"delivered": False, "status": "failed", "provider": "smtp", "detail": str(exc)}
+
+
+def send_web_push_to_user(
+    user,
+    *,
+    title: str,
+    body: str,
+    url: str = "/telehealth",
+    notif_type: str = "notification",
+    call_id: str | None = None,
+    visit_id: str | None = None,
+) -> int:
+    """
+    Dispatch a VAPID Web Push notification to all registered browser/PWA endpoints for `user`.
+    Requires `pywebpush` and `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` in environment.
+    """
+    vapid_private = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+    vapid_public = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+    vapid_email = os.getenv("DEFAULT_FROM_EMAIL", "mailto:no-reply@okenehealth.ng").strip()
+    if "<" in vapid_email:
+        vapid_email = "mailto:" + vapid_email.split("<")[-1].rstrip(">").strip()
+    elif not vapid_email.startswith("mailto:"):
+        vapid_email = f"mailto:{vapid_email}"
+
+    if not vapid_private or not vapid_public or not user:
+        return 0
+
+    try:
+        from pywebpush import WebPushException, webpush  # type: ignore
+    except ImportError:
+        return 0
+
+    from notifications.models import PushSubscription
+
+    subs = list(PushSubscription.objects.filter(user=user))
+    if not subs:
+        return 0
+
+    payload = json.dumps(
+        {
+            "title": title,
+            "body": body,
+            "url": url,
+            "type": notif_type,
+            "callId": call_id,
+            "visitId": visit_id,
+        }
+    )
+    sent_count = 0
+    for sub in subs:
+        try:
+            webpush(
+                subscription_info={
+                    "endpoint": sub.endpoint,
+                    "keys": {"p256dh": sub.p256dh, "auth": sub.auth},
+                },
+                data=payload,
+                vapid_private_key=vapid_private,
+                vapid_claims={"sub": vapid_email},
+                ttl=60 if notif_type == "incoming_call" else 86400,
+            )
+            sent_count += 1
+        except WebPushException as exc:
+            status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            if status_code in (404, 410):
+                sub.delete()
+            else:
+                logger.warning("Web push failed for user %s: %s", user.id, exc)
+        except Exception as exc:
+            logger.warning("Unexpected web push error: %s", exc)
+    return sent_count
