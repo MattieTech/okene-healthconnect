@@ -17,6 +17,14 @@ def _touch_user_presence(user) -> None:
         user.last_active_at = now
 
 
+def _validate_active_token_user(user, validated_token) -> None:
+    if not user or not getattr(user, "is_active", False):
+        raise InvalidToken("This account has been deactivated.")
+    token_tv = validated_token.get("tv")
+    if token_tv is not None and int(token_tv) != int(getattr(user, "token_version", 1)):
+        raise InvalidToken("Session invalidated. Please sign in again.")
+
+
 class CookieOrHeaderJWTAuthentication(JWTAuthentication):
     """
     Supports both standard `Authorization: Bearer <token>` headers (for Next.js Server Actions,
@@ -28,6 +36,7 @@ class CookieOrHeaderJWTAuthentication(JWTAuthentication):
         if header is not None:
             result = super().authenticate(request)
             if result is not None:
+                _validate_active_token_user(result[0], result[1])
                 _touch_user_presence(result[0])
             return result
 
@@ -38,6 +47,7 @@ class CookieOrHeaderJWTAuthentication(JWTAuthentication):
         try:
             validated_token = self.get_validated_token(raw_token)
             user = self.get_user(validated_token)
+            _validate_active_token_user(user, validated_token)
             _touch_user_presence(user)
             return user, validated_token
         except (InvalidToken, TokenError):

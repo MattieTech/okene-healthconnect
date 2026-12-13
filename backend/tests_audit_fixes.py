@@ -195,3 +195,103 @@ class AuditFixesIntegrationTests(TestCase):
         for m in metrics:
             self.assertIn("href", m)
             self.assertTrue(m["href"].startswith("/"))
+
+    def test_staff_crud_multirole_assignments_and_deactivation_revocation(self):
+        sysadmin = self._client("sysadmin@demo.okenehealth.ng")
+        facilities = list(Facility.objects.filter(is_active=True)[:2])
+        self.assertGreaterEqual(len(facilities), 2)
+
+        # 1. Create staff with primary + secondary role + multi-facility assignment
+        create_res = sysadmin.post(
+            "/api/v1/auth/staff-accounts/",
+            {
+                "first_name": "Amina",
+                "last_name": "Suleiman",
+                "email": "amina.multi@okenehealth.ng",
+                "phone": "08035551122",
+                "role": "phc_admin",
+                "secondary_roles": ["lga_supervisor", "clinician"],
+                "assignment_scope": "multi_facility",
+                "facility_ids": [str(facilities[0].id), str(facilities[1].id)],
+                "assigned_ward": "Bariki",
+                "password": "StrongPassword2026!",
+            },
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.content)
+        staff_data = create_res.json()
+        staff_id = staff_data["id"]
+        self.assertEqual(staff_data["role"], "phc_admin")
+        self.assertEqual(staff_data["all_roles"], ["phc_admin", "lga_supervisor", "clinician"])
+        self.assertEqual(len(staff_data["assigned_facilities"]), 2)
+        self.assertNotIn("Unassigned", staff_data["assignment_label"])
+
+        # 2. Log in with newly created account & verify JWT + workspace overview
+        anon = APIClient()
+        login_res = anon.post(
+            "/api/v1/auth/staff/login/",
+            {"identifier": "amina.multi@okenehealth.ng", "password": "StrongPassword2026!"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, 200)
+        access = login_res.json()["tokens"]["access"]
+        refresh = login_res.json()["tokens"]["refresh"]
+        self.assertEqual(login_res.json()["user"]["all_roles"], ["phc_admin", "lga_supervisor", "clinician"])
+
+        staff_client = APIClient()
+        staff_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        ov_res = staff_client.get("/api/v1/analytics/workspace-overview/")
+        self.assertEqual(ov_res.status_code, 200)
+        self.assertNotIn("Unassigned", ov_res.json()["scope_label"])
+
+        # 3. Edit staff details + switch to LGA-wide scope
+        patch_res = sysadmin.patch(
+            f"/api/v1/auth/staff-accounts/{staff_id}/",
+            {
+                "first_name": "Amina-Edited",
+                "secondary_roles": ["lga_supervisor"],
+                "assignment_scope": "lga_wide",
+                "assigned_lga": "Okene",
+            },
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.json()["first_name"], "Amina-Edited")
+        self.assertEqual(patch_res.json()["all_roles"], ["phc_admin", "lga_supervisor"])
+        self.assertEqual(patch_res.json()["assignment_scope"], "lga_wide")
+
+        # 4. Deactivate account -> existing token, refresh token, and login MUST all fail
+        deact_res = sysadmin.post(f"/api/v1/auth/staff-accounts/{staff_id}/toggle-active/")
+        self.assertEqual(deact_res.status_code, 200)
+        self.assertFalse(deact_res.json()["is_active"])
+
+        blocked_me = staff_client.get("/api/v1/auth/me/")
+        self.assertEqual(blocked_me.status_code, 401)
+
+        blocked_refresh = anon.post("/api/v1/auth/refresh/", {"refresh": refresh}, format="json")
+        self.assertEqual(blocked_refresh.status_code, 401)
+
+        blocked_login = anon.post(
+            "/api/v1/auth/staff/login/",
+            {"identifier": "amina.multi@okenehealth.ng", "password": "StrongPassword2026!"},
+            format="json",
+        )
+        self.assertEqual(blocked_login.status_code, 403)
+        self.assertIn("deactivated", blocked_login.json()["detail"].lower())
+
+        # 5. Reactivate account -> login works again
+        react_res = sysadmin.post(f"/api/v1/auth/staff-accounts/{staff_id}/toggle-active/")
+        self.assertEqual(react_res.status_code, 200)
+        self.assertTrue(react_res.json()["is_active"])
+
+        relogin = anon.post(
+            "/api/v1/auth/staff/login/",
+            {"identifier": "amina.multi@okenehealth.ng", "password": "StrongPassword2026!"},
+            format="json",
+        )
+        self.assertEqual(relogin.status_code, 200)
+
+        # 6. Delete clean test staff account (no clinical records)
+        del_res = sysadmin.delete(f"/api/v1/auth/staff-accounts/{staff_id}/")
+        self.assertEqual(del_res.status_code, 204)
+        self.assertFalse(User.objects.filter(pk=staff_id).exists())

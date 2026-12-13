@@ -14,11 +14,18 @@ export const metadata: Metadata = {
   title: "Staff Accounts & Role Management",
 };
 
-async function StaffAccountsPageContent() {
-  const profile = await requireRole(STAFF_MANAGEMENT_ROLES, {
-    loginRedirect: routes.staffLogin,
-    attemptedPath: routes.staffAccounts,
-  });
+async function StaffAccountsPageContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const [profile, params] = await Promise.all([
+    requireRole(STAFF_MANAGEMENT_ROLES, {
+      loginRedirect: routes.staffLogin,
+      attemptedPath: routes.staffAccounts,
+    }),
+    searchParams,
+  ]);
 
   const [staff, facilities] = await Promise.all([
     fetchStaffAccounts(),
@@ -48,17 +55,24 @@ async function StaffAccountsPageContent() {
           staff={staff}
           facilities={facilities}
           currentUserId={profile.id}
-          isSystemAdmin={profile.role === "system_admin"}
+          isSystemAdmin={profile.allRoles.includes("system_admin")}
+          initialFilter={
+            params.status === "inactive" || params.status === "all" ? params.status : "active"
+          }
         />
       </main>
     </div>
   );
 }
 
-export default function StaffAccountsPage() {
+export default function StaffAccountsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   return (
     <Suspense fallback={<WorkspaceLoadingFallback />}>
-      <StaffAccountsPageContent />
+      <StaffAccountsPageContent searchParams={searchParams} />
     </Suspense>
   );
 }

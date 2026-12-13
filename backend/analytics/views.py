@@ -32,13 +32,16 @@ class WorkspaceOverviewAPIView(APIView):
     def get(self, request):
         user: User = request.user
         today = timezone.localdate()
-        facility = user.facility
+        assigned_fac_ids = [f["id"] for f in user.get_assigned_facilities_list()]
+        is_lga_scope = user.assignment_scope == "lga_wide" or user.has_any_role(
+            {UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}
+        )
 
         def scope_by_facility(qs, field: str = "facility"):
-            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR):
+            if is_lga_scope:
                 return qs
-            if facility:
-                return qs.filter(**{f"{field}_id": facility.id})
+            if assigned_fac_ids:
+                return qs.filter(**{f"{field}_id__in": assigned_fac_ids})
             return qs.none()
 
         if user.role == UserRole.PATIENT:
@@ -84,18 +87,14 @@ class WorkspaceOverviewAPIView(APIView):
                 }
             )
 
-        scope_name = (
-            "All Participating Okene LGA Facilities"
-            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR)
-            else (f"{facility.name} ({facility.ward} Ward)" if facility else "Unassigned Facility")
-        )
+        scope_name = user.get_assignment_label()
 
         patients_qs = (
             Patient.objects.filter(is_active=True)
-            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR)
+            if is_lga_scope
             else (
-                Patient.objects.filter(is_active=True, primary_facility=facility)
-                if facility
+                Patient.objects.filter(is_active=True, primary_facility_id__in=assigned_fac_ids)
+                if assigned_fac_ids
                 else Patient.objects.none()
             )
         )
@@ -105,11 +104,11 @@ class WorkspaceOverviewAPIView(APIView):
         active_anc_count = scope_by_facility(ANCEpisode.objects.filter(status="active")).count()
         overdue_vaccines_count = (
             ImmunisationRecord.objects.filter(status="overdue").count()
-            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR)
+            if is_lga_scope
             else ImmunisationRecord.objects.filter(
-                status="overdue", patient__primary_facility=facility
+                status="overdue", patient__primary_facility_id__in=assigned_fac_ids
             ).count()
-            if facility
+            if assigned_fac_ids
             else 0
         )
         pending_rx_count = scope_by_facility(
@@ -134,7 +133,7 @@ class WorkspaceOverviewAPIView(APIView):
         role_metrics_map = {
             UserRole.SYSTEM_ADMIN: [
                 {"label": "Active Okene Facilities", "value": Facility.objects.filter(is_active=True).count(), "hint": "PHCs & Reference Hospital", "href": "/centres"},
-                {"label": "Authorised Staff & Supervisors", "value": User.objects.exclude(role=UserRole.PATIENT).filter(is_active=True).count(), "hint": "Across 9 non-patient RBAC roles", "href": "/staff-accounts"},
+                {"label": "Authorised Staff & Supervisors", "value": User.objects.exclude(role=UserRole.PATIENT).filter(is_active=True).count(), "hint": "Across 9 non-patient RBAC roles", "href": "/staff-accounts?status=active"},
                 {"label": "Registered Patients (LGA)", "value": patients_qs.count(), "hint": "Unified OKN-PHC records", "href": "/patients"},
                 {"label": "Tamper-Evident Audit Events", "value": AuditLog.objects.count(), "hint": "SHA-256 hash-chained ledger", "href": "/analytics"},
             ],
@@ -142,11 +141,11 @@ class WorkspaceOverviewAPIView(APIView):
                 {"label": "Registered Facility Patients", "value": patients_qs.count(), "hint": "Primary facility registry", "href": "/patients"},
                 {"label": "Patients in Queue Today", "value": waiting_queue_count, "hint": "Checked-in & awaiting consultation", "href": "/appointments"},
                 {"label": "Low-Stock Drug Batches", "value": low_stock_batches_count, "hint": "At or below reorder threshold", "href": "/pharmacy"},
-                {"label": "Open Preventive Alerts", "value": open_alerts_count, "hint": "Rule-based follow-up flags", "href": "/analytics"},
+                {"label": "Open Preventive Alerts", "value": open_alerts_count, "hint": "Rule-based follow-up flags", "href": "/analytics?tab=ai"},
             ],
             UserRole.CLINICIAN: [
                 {"label": "Waiting Triage Queue", "value": waiting_queue_count, "hint": "Patients checked in today", "href": "/appointments"},
-                {"label": "Open Preventive Risk Flags", "value": open_alerts_count, "hint": "Requires clinical review", "href": "/analytics"},
+                {"label": "Open Preventive Risk Flags", "value": open_alerts_count, "hint": "Requires clinical review", "href": "/analytics?tab=ai"},
                 {"label": "Pending Lab Requests", "value": pending_labs_count, "hint": "Awaiting diagnostic results", "href": "/laboratory"},
                 {"label": "Active Outbound Referrals", "value": active_referrals_count, "hint": "Issued to Reference Hospital", "href": "/referrals"},
             ],
@@ -154,11 +153,11 @@ class WorkspaceOverviewAPIView(APIView):
                 {"label": "Active ANC Pregnancies", "value": active_anc_count, "hint": "Enrolled maternal episodes", "href": "/maternal"},
                 {"label": "Overdue Child Vaccines", "value": overdue_vaccines_count, "hint": "NPI defaulter tracking flags", "href": "/child-health"},
                 {"label": "Triage Queue Today", "value": waiting_queue_count, "hint": "Awaiting vitals or consultation", "href": "/appointments"},
-                {"label": "Maternal & Child Alerts", "value": open_alerts_count, "hint": "Threshold-triggered reviews", "href": "/analytics"},
+                {"label": "Maternal & Child Alerts", "value": open_alerts_count, "hint": "Threshold-triggered reviews", "href": "/analytics?tab=ai"},
             ],
             UserRole.CHW: [
                 {"label": "Registered Households", "value": households_count, "hint": f"Assigned ward: {user.assigned_ward or 'Okene'}", "href": "/community"},
-                {"label": "Pending Follow-Up Tasks", "value": open_followups_count, "hint": "Defaulters & missed ANC visits", "href": "/analytics"},
+                {"label": "Pending Follow-Up Tasks", "value": open_followups_count, "hint": "Defaulters & missed ANC visits", "href": "/analytics?tab=followups"},
                 {"label": "Overdue Immunisations", "value": overdue_vaccines_count, "hint": "Children requiring home outreach", "href": "/child-health"},
                 {"label": "Community Outreaches", "value": outreaches_count, "hint": "Scheduled & completed sessions", "href": "/community"},
             ],
@@ -184,22 +183,34 @@ class WorkspaceOverviewAPIView(APIView):
                 {"label": "Participating Facilities", "value": Facility.objects.filter(is_active=True, is_referral_destination=False).count(), "hint": "Okene LGA PHCs", "href": "/centres"},
                 {"label": "Total Registered Patients", "value": patients_qs.count(), "hint": "Aggregated LGA EHR count", "href": "/analytics"},
                 {"label": "Active ANC Enrolments", "value": active_anc_count, "hint": "LGA maternal care coverage", "href": "/analytics"},
-                {"label": "Low-Stock Alerts (LGA)", "value": low_stock_batches_count, "hint": "Essential drug monitoring", "href": "/analytics"},
+                {"label": "Low-Stock Alerts (LGA)", "value": low_stock_batches_count, "hint": "Essential drug monitoring", "href": "/analytics?tab=stock"},
             ],
         }
 
         audit_integrity = (
             verify_audit_chain(limit=250)
-            if user.role in (UserRole.SYSTEM_ADMIN, UserRole.PHC_ADMIN)
+            if user.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.PHC_ADMIN})
             else None
         )
+
+        # Combine primary role metrics with distinct metrics from any secondary roles
+        combined_metrics: list[dict] = []
+        seen_labels: set[str] = set()
+        for r in user.all_roles:
+            for m in role_metrics_map.get(r, []):
+                if m["label"] not in seen_labels:
+                    seen_labels.add(m["label"])
+                    combined_metrics.append(m)
 
         return Response(
             {
                 "role": user.role,
+                "all_roles": user.all_roles,
                 "scope_label": scope_name,
+                "assigned_facilities": user.get_assigned_facilities_list(),
+                "assignment_scope": user.assignment_scope,
                 "has_synthetic_demo_data": Patient.objects.filter(is_synthetic_demo=True).exists(),
-                "metrics": role_metrics_map.get(user.role, []),
+                "metrics": combined_metrics,
                 "audit_integrity": audit_integrity,
             }
         )

@@ -101,18 +101,19 @@ export function WorkspaceHeader({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const canAccessPatientRegistry = (PATIENT_REGISTRY_ROLES as readonly UserRole[]).includes(profile.role);
-  const canManageAppointments = (APPOINTMENT_STAFF_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessConsultations = (CLINICAL_CARE_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessChildHealth = (CHILD_HEALTH_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessPharmacy = (PHARMACY_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessLab = (LAB_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessReferrals = (REFERRAL_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessCommunity = (COMMUNITY_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessAnalytics = (ANALYTICS_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessTelehealth = (TELEHEALTH_ROLES as readonly UserRole[]).includes(profile.role);
-  const canManageStaff = (STAFF_MANAGEMENT_ROLES as readonly UserRole[]).includes(profile.role);
-  const canAccessDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
+  const hasAnyRole = (list: readonly UserRole[]) => profile.allRoles.some((r) => list.includes(r));
+  const canAccessPatientRegistry = hasAnyRole(PATIENT_REGISTRY_ROLES);
+  const canManageAppointments = hasAnyRole(APPOINTMENT_STAFF_ROLES);
+  const canAccessConsultations = hasAnyRole(CLINICAL_CARE_ROLES);
+  const canAccessChildHealth = hasAnyRole(CHILD_HEALTH_ROLES);
+  const canAccessPharmacy = hasAnyRole(PHARMACY_ROLES);
+  const canAccessLab = hasAnyRole(LAB_ROLES);
+  const canAccessReferrals = hasAnyRole(REFERRAL_ROLES);
+  const canAccessCommunity = hasAnyRole(COMMUNITY_ROLES);
+  const canAccessAnalytics = hasAnyRole(ANALYTICS_ROLES);
+  const canAccessTelehealth = hasAnyRole(TELEHEALTH_ROLES);
+  const canManageStaff = hasAnyRole(STAFF_MANAGEMENT_ROLES);
+  const canAccessDiseases = hasAnyRole(DISEASE_REGISTER_ROLES);
   const dashboardHref = getDashboardForRole(profile.role);
 
   const groups: NavGroup[] =

@@ -4,10 +4,20 @@ import { routes } from "@/config/site";
 import { ACCESS_TOKEN_COOKIE, getBackendApiBaseUrl, REFRESH_TOKEN_COOKIE } from "@/lib/api/config";
 import { getDashboardForRole, isUserRole, type UserRole } from "@/lib/auth/roles";
 
+export type AssignedFacilityItem = {
+  id: string;
+  name: string;
+  ward: string;
+  lga: string;
+};
+
 export type UserProfileSummary = {
   id: string;
   role: UserRole;
   roleLabel: string;
+  secondaryRoles: UserRole[];
+  allRoles: UserRole[];
+  rolesDisplay: { code: string; label: string }[];
   firstName: string;
   lastName: string;
   email: string | null;
@@ -15,6 +25,10 @@ export type UserProfileSummary = {
   facilityId: string | null;
   facilityName: string | null;
   facilityWard: string | null;
+  assignedFacilities: AssignedFacilityItem[];
+  assignmentScope: "facility" | "multi_facility" | "lga_wide";
+  assignedLga: string;
+  assignmentLabel: string;
   assignedWard: string;
   preferredWard: string;
   patientNumber: string | null;
@@ -27,6 +41,9 @@ type RawApiUser = {
   id: string;
   role: string;
   role_label?: string;
+  secondary_roles?: string[];
+  all_roles?: string[];
+  roles_display?: { code: string; label: string }[];
   first_name?: string;
   last_name?: string;
   email?: string | null;
@@ -34,6 +51,10 @@ type RawApiUser = {
   facility?: string | null;
   facility_name?: string | null;
   facility_ward?: string | null;
+  assigned_facilities?: AssignedFacilityItem[];
+  assignment_scope?: string;
+  assigned_lga?: string;
+  assignment_label?: string;
   assigned_ward?: string;
   preferred_ward?: string;
   patient_number?: string | null;
@@ -46,10 +67,24 @@ export function mapApiUserToSummary(raw: RawApiUser): UserProfileSummary | null 
   if (!raw || !isUserRole(raw.role)) {
     return null;
   }
+  const secondaryRoles = Array.isArray(raw.secondary_roles)
+    ? raw.secondary_roles.filter((r): r is UserRole => isUserRole(r) && r !== raw.role)
+    : [];
+  const allRoles = Array.isArray(raw.all_roles)
+    ? raw.all_roles.filter((r): r is UserRole => isUserRole(r))
+    : [raw.role, ...secondaryRoles];
+  const scope =
+    raw.assignment_scope === "multi_facility" || raw.assignment_scope === "lga_wide"
+      ? raw.assignment_scope
+      : "facility";
+
   return {
     id: raw.id,
     role: raw.role,
     roleLabel: raw.role_label ?? raw.role,
+    secondaryRoles,
+    allRoles: allRoles.length > 0 ? allRoles : [raw.role],
+    rolesDisplay: Array.isArray(raw.roles_display) ? raw.roles_display : [{ code: raw.role, label: raw.role_label ?? raw.role }],
     firstName: raw.first_name ?? "",
     lastName: raw.last_name ?? "",
     email: raw.email ?? null,
@@ -57,6 +92,10 @@ export function mapApiUserToSummary(raw: RawApiUser): UserProfileSummary | null 
     facilityId: raw.facility ?? null,
     facilityName: raw.facility_name ?? null,
     facilityWard: raw.facility_ward ?? null,
+    assignedFacilities: Array.isArray(raw.assigned_facilities) ? raw.assigned_facilities : [],
+    assignmentScope: scope,
+    assignedLga: raw.assigned_lga ?? "Okene",
+    assignmentLabel: raw.assignment_label ?? raw.facility_name ?? "No Assigned Healthcare Centre",
     assignedWard: raw.assigned_ward ?? "",
     preferredWard: raw.preferred_ward ?? "",
     patientNumber: raw.patient_number ?? null,
@@ -173,7 +212,7 @@ export async function requireRole(
     redirect(loginTarget);
   }
 
-  if (!allowedRoles.includes(profile.role)) {
+  if (!profile.allRoles.some((r) => allowedRoles.includes(r))) {
     redirect(getDashboardForRole(profile.role));
   }
 

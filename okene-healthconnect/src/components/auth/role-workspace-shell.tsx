@@ -66,18 +66,19 @@ export async function RoleWorkspaceShell({
 
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ").trim();
   const isSyntheticDemo = Boolean(overview?.has_synthetic_demo_data || overview?.is_synthetic_demo);
-  const canOpenPatientRegistry = (PATIENT_REGISTRY_ROLES as readonly UserRole[]).includes(profile.role);
-  const canManageQueue = (APPOINTMENT_STAFF_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenConsultations = (CLINICAL_CARE_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenChildHealth = (CHILD_HEALTH_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenPharmacy = (PHARMACY_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenLab = (LAB_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenReferrals = (REFERRAL_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenCommunity = (COMMUNITY_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenAnalytics = (ANALYTICS_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenTelehealth = (TELEHEALTH_ROLES as readonly UserRole[]).includes(profile.role);
-  const canManageStaff = (STAFF_MANAGEMENT_ROLES as readonly UserRole[]).includes(profile.role);
-  const canOpenDiseases = (DISEASE_REGISTER_ROLES as readonly UserRole[]).includes(profile.role);
+  const hasAnyRole = (list: readonly UserRole[]) => profile.allRoles.some((r) => list.includes(r));
+  const canOpenPatientRegistry = hasAnyRole(PATIENT_REGISTRY_ROLES);
+  const canManageQueue = hasAnyRole(APPOINTMENT_STAFF_ROLES);
+  const canOpenConsultations = hasAnyRole(CLINICAL_CARE_ROLES);
+  const canOpenChildHealth = hasAnyRole(CHILD_HEALTH_ROLES);
+  const canOpenPharmacy = hasAnyRole(PHARMACY_ROLES);
+  const canOpenLab = hasAnyRole(LAB_ROLES);
+  const canOpenReferrals = hasAnyRole(REFERRAL_ROLES);
+  const canOpenCommunity = hasAnyRole(COMMUNITY_ROLES);
+  const canOpenAnalytics = hasAnyRole(ANALYTICS_ROLES);
+  const canOpenTelehealth = hasAnyRole(TELEHEALTH_ROLES);
+  const canManageStaff = hasAnyRole(STAFF_MANAGEMENT_ROLES);
+  const canOpenDiseases = hasAnyRole(DISEASE_REGISTER_ROLES);
 
   return (
     <div className="flex min-h-dvh flex-col bg-warm">
@@ -112,16 +113,19 @@ export async function RoleWorkspaceShell({
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3 py-0.5 text-[11px] font-bold text-berry">
-                    <ShieldCheck className="size-3.5" aria-hidden="true" />
-                    {ROLE_LABELS[profile.role]}
-                  </span>
-                  {overview?.scope_label && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-warm px-2.5 py-0.5 text-[11px] font-semibold text-ink">
-                      <Building2 className="size-3 text-accent" aria-hidden="true" />
-                      {overview.scope_label}
+                  {profile.allRoles.map((r) => (
+                    <span
+                      key={r}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-blush px-3 py-0.5 text-[11px] font-bold text-berry"
+                    >
+                      <ShieldCheck className="size-3.5" aria-hidden="true" />
+                      {ROLE_LABELS[r]}
                     </span>
-                  )}
+                  ))}
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-warm px-2.5 py-0.5 text-[11px] font-semibold text-ink">
+                    <Building2 className="size-3 text-accent" aria-hidden="true" />
+                    {overview?.scope_label || profile.assignmentLabel}
+                  </span>
                 </div>
 
                 <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">{heading}</h1>

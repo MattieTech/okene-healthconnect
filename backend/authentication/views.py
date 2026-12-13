@@ -3,13 +3,17 @@ from datetime import timedelta
 
 from django.contrib.auth import authenticate
 from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from audit.services import record_audit_event
 from facilities.models import Facility
@@ -22,6 +26,7 @@ from .serializers import (
     PatientOnboardingSerializer,
     PatientRegistrationSerializer,
     StaffProvisionSerializer,
+    StaffUpdateSerializer,
     UserProfileSerializer,
 )
 
@@ -29,11 +34,39 @@ from .serializers import (
 def issue_tokens_for_user(user: User) -> dict[str, str]:
     refresh = RefreshToken.for_user(user)
     refresh["role"] = user.role
+    refresh["roles"] = user.all_roles
+    refresh["tv"] = user.token_version
     refresh["facility_id"] = str(user.facility_id) if user.facility_id else ""
     return {
         "access": str(refresh.access_token),
         "refresh": str(refresh),
     }
+
+
+class ActiveUserTokenRefreshView(TokenRefreshView):
+    """POST /api/v1/auth/refresh/ — Blocks token refresh for deactivated or token-revoked users."""
+
+    def post(self, request, *args, **kwargs):
+        raw_refresh = request.data.get("refresh")
+        if raw_refresh:
+            try:
+                token = RefreshToken(raw_refresh)
+                user_id = token.get("user_id")
+                user = User.objects.filter(pk=user_id).first()
+                if not user or not user.is_active:
+                    return Response(
+                        {"detail": "This account has been deactivated."},
+                        status=status.HTTP_401_UNAUTHORIZED,
+                    )
+                token_tv = token.get("tv")
+                if token_tv is not None and int(token_tv) != int(user.token_version):
+                    return Response(
+                        {"detail": "Session invalidated. Please sign in again."},
+                        status=status.HTTP_401_UNAUTHORIZED,
+                    )
+            except (TokenError, InvalidToken, ValueError, TypeError):
+                return Response({"detail": "Invalid or expired refresh token."}, status=status.HTTP_401_UNAUTHORIZED)
+        return super().post(request, *args, **kwargs)
 
 
 class PatientOrGeneralLoginView(APIView):
@@ -128,7 +161,26 @@ class StaffLoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        if not user.is_active or not user.is_staff_role:
+        if not user.is_active:
+            record_audit_event(
+                request=request,
+                actor=user,
+                action="AUTH_STAFF_INACTIVE_BLOCKED",
+                entity_type="User",
+                entity_id=str(user.id),
+                details={"attempted_role": user.role},
+            )
+            return Response(
+                {
+                    "detail": (
+                        "This staff account has been deactivated. Please contact your System Administrator "
+                        "or PHC Administrator."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not user.is_staff_role:
             record_audit_event(
                 request=request,
                 actor=user,
@@ -464,6 +516,43 @@ class UpdatePasswordView(APIView):
         return Response({"status": "password_updated"})
 
 
+def _resolve_staff_assignments(actor: User, data: dict, current_user: User | None = None):
+    primary_role = data.get("role", current_user.role if current_user else UserRole.CLINICIAN)
+    raw_secondary = data.get("secondary_roles", current_user.secondary_roles if current_user else [])
+    secondary_roles = [r for r in (raw_secondary or []) if r != primary_role and r != UserRole.PATIENT]
+
+    if not actor.has_any_role({UserRole.SYSTEM_ADMIN}):
+        restricted = {UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}
+        if primary_role in restricted or any(r in restricted for r in secondary_roles):
+            raise PermissionDenied("PHC Administrators cannot assign System Admin or LGA Supervisor roles.")
+
+    scope = data.get("assignment_scope", current_user.assignment_scope if current_user else "facility")
+    assigned_lga = (data.get("assigned_lga", current_user.assigned_lga if current_user else "Okene") or "Okene").strip()
+
+    if not actor.has_any_role({UserRole.SYSTEM_ADMIN}):
+        scope = "facility"
+        fac_ids = [actor.facility_id] if actor.facility_id else []
+    else:
+        fac_ids = list(dict.fromkeys([fid for fid in (data.get("facility_ids") or []) if fid]))
+        single_fid = data.get("facility_id")
+        if single_fid and single_fid not in fac_ids:
+            fac_ids.insert(0, single_fid)
+
+        if scope == "lga_wide":
+            fac_ids = []
+        elif scope == "multi_facility" and not fac_ids:
+            raise ValidationError({"facility_ids": "Select at least one healthcare centre for multi-centre assignment."})
+        elif scope == "facility":
+            if single_fid:
+                fac_ids = [single_fid]
+            elif fac_ids:
+                fac_ids = [fac_ids[0]]
+
+    facilities = list(Facility.objects.filter(pk__in=fac_ids, is_active=True)) if fac_ids else []
+    primary_fac = facilities[0] if facilities else None
+    return primary_role, secondary_roles, scope, assigned_lga, primary_fac, facilities
+
+
 class StaffDirectoryAndProvisionView(generics.ListCreateAPIView):
     """
     GET / POST /api/v1/auth/staff-accounts/
@@ -479,10 +568,37 @@ class StaffDirectoryAndProvisionView(generics.ListCreateAPIView):
         return UserProfileSerializer
 
     def get_queryset(self):
-        qs = User.objects.select_related("facility").exclude(role=UserRole.PATIENT)
+        qs = (
+            User.objects.select_related("facility")
+            .prefetch_related("assigned_facilities")
+            .exclude(role=UserRole.PATIENT)
+        )
         user: User = self.request.user
-        if user.role == UserRole.PHC_ADMIN:
-            qs = qs.filter(facility_id=user.facility_id)
+        if not user.has_any_role({UserRole.SYSTEM_ADMIN}):
+            qs = qs.filter(Q(facility_id=user.facility_id) | Q(assigned_facilities__id=user.facility_id)).distinct()
+
+        q = self.request.query_params.get("q", "").strip()
+        if q:
+            qs = qs.filter(
+                Q(first_name__icontains=q)
+                | Q(last_name__icontains=q)
+                | Q(email__icontains=q)
+                | Q(phone__icontains=q)
+            )
+        status_f = self.request.query_params.get("status", "").strip().lower()
+        if status_f == "active":
+            qs = qs.filter(is_active=True)
+        elif status_f == "inactive":
+            qs = qs.filter(is_active=False)
+
+        role_f = self.request.query_params.get("role", "").strip()
+        if role_f:
+            qs = qs.filter(Q(role=role_f) | Q(secondary_roles__contains=[role_f]))
+
+        fac_f = self.request.query_params.get("facility", "").strip()
+        if fac_f:
+            qs = qs.filter(Q(facility_id=fac_f) | Q(assigned_facilities__id=fac_f)).distinct()
+
         return qs
 
     def create(self, request, *args, **kwargs):
@@ -491,39 +607,187 @@ class StaffDirectoryAndProvisionView(generics.ListCreateAPIView):
         actor: User = request.user
         data = serializer.validated_data
 
-        target_role = data["role"]
-        facility_id = data.get("facility_id")
-
-        if actor.role == UserRole.PHC_ADMIN:
-            if target_role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR):
-                raise PermissionDenied("PHC Administrators cannot provision System Admin or LGA Supervisor accounts.")
-            facility_id = actor.facility_id
-
-        facility = Facility.objects.filter(pk=facility_id).first() if facility_id else None
-        new_staff = User.objects.create_user(
-            email=data["email"],
-            phone=data.get("phone"),
-            password=data["password"],
-            first_name=data["first_name"],
-            last_name=data["last_name"],
-            role=target_role,
-            facility=facility,
-            assigned_ward=data.get("assigned_ward", "") or (facility.ward if facility else ""),
-            can_access_sensitive_clinical=data.get("can_access_sensitive_clinical", False),
-            onboarding_completed=True,
-            is_staff=(target_role == UserRole.SYSTEM_ADMIN),
+        primary_role, secondary_roles, scope, assigned_lga, primary_fac, facilities = _resolve_staff_assignments(
+            actor, data
         )
+
+        with transaction.atomic():
+            new_staff = User.objects.create_user(
+                email=data["email"],
+                phone=data.get("phone"),
+                password=data["password"],
+                first_name=data["first_name"].strip(),
+                last_name=data["last_name"].strip(),
+                role=primary_role,
+                secondary_roles=secondary_roles,
+                facility=primary_fac,
+                assignment_scope=scope,
+                assigned_lga=assigned_lga,
+                assigned_ward=data.get("assigned_ward", "") or (primary_fac.ward if primary_fac else ""),
+                can_access_sensitive_clinical=data.get("can_access_sensitive_clinical", False),
+                onboarding_completed=True,
+                is_staff=(UserRole.SYSTEM_ADMIN in [primary_role, *secondary_roles]),
+            )
+            if facilities:
+                new_staff.assigned_facilities.set(facilities)
+
+            record_audit_event(
+                request=request,
+                actor=actor,
+                facility=primary_fac,
+                action="STAFF_ACCOUNT_PROVISIONED",
+                entity_type="User",
+                entity_id=str(new_staff.id),
+                details={
+                    "roles": new_staff.all_roles,
+                    "assignment_scope": scope,
+                    "facility_ids": [str(f.id) for f in facilities],
+                    "email": new_staff.email,
+                },
+            )
+        return Response(UserProfileSerializer(new_staff).data, status=status.HTTP_201_CREATED)
+
+
+class StaffAccountDetailView(APIView):
+    """GET / PATCH / DELETE /api/v1/auth/staff-accounts/<uuid:pk>/"""
+
+    permission_classes = [HasRolePermission]
+    allowed_roles = [UserRole.SYSTEM_ADMIN, UserRole.PHC_ADMIN]
+
+    def _get_target(self, actor: User, pk) -> User:
+        target = get_object_or_404(
+            User.objects.select_related("facility").prefetch_related("assigned_facilities").exclude(role=UserRole.PATIENT),
+            pk=pk,
+        )
+        if not actor.has_any_role({UserRole.SYSTEM_ADMIN}):
+            if target.facility_id != actor.facility_id or target.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}):
+                raise PermissionDenied("PHC Administrators can only manage staff assigned to their own facility.")
+        return target
+
+    def get(self, request, pk):
+        target = self._get_target(request.user, pk)
+        return Response(UserProfileSerializer(target).data)
+
+    def patch(self, request, pk):
+        actor: User = request.user
+        target = self._get_target(actor, pk)
+        serializer = StaffUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+
+        if target.id == actor.id:
+            if "role" in d or "secondary_roles" in d or "is_active" in d:
+                return Response(
+                    {"detail": "You cannot modify your own roles or active status."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        if "email" in d:
+            clean_email = d["email"].strip().lower()
+            if User.objects.filter(email__iexact=clean_email).exclude(pk=target.pk).exists():
+                raise ValidationError({"email": "Another account already uses this email address."})
+            target.email = clean_email
+
+        if "phone" in d:
+            clean_phone = d["phone"]
+            if clean_phone and User.objects.filter(phone=clean_phone).exclude(pk=target.pk).exists():
+                raise ValidationError({"phone": "Another account already uses this phone number."})
+            target.phone = clean_phone
+
+        for field in ("first_name", "last_name", "assigned_ward"):
+            if field in d:
+                setattr(target, field, d[field].strip())
+
+        if "can_access_sensitive_clinical" in d:
+            target.can_access_sensitive_clinical = bool(d["can_access_sensitive_clinical"])
+
+        invalidate_tokens = False
+        if "is_active" in d:
+            if target.is_active != bool(d["is_active"]):
+                invalidate_tokens = True
+            target.is_active = bool(d["is_active"])
+            if not target.is_active:
+                target.last_active_at = None
+
+        if any(k in d for k in ("role", "secondary_roles", "facility_id", "facility_ids", "assignment_scope", "assigned_lga")):
+            primary_role, secondary_roles, scope, assigned_lga, primary_fac, facilities = _resolve_staff_assignments(
+                actor, d, current_user=target
+            )
+            if primary_role != target.role or secondary_roles != (target.secondary_roles or []):
+                invalidate_tokens = True
+            target.role = primary_role
+            target.secondary_roles = secondary_roles
+            target.assignment_scope = scope
+            target.assigned_lga = assigned_lga
+            target.facility = primary_fac
+            target.is_staff = UserRole.SYSTEM_ADMIN in [primary_role, *secondary_roles]
+            target.save()
+            target.assigned_facilities.set(facilities)
+        else:
+            target.save()
+
+        new_pw = d.get("password", "")
+        if new_pw:
+            target.set_password(new_pw)
+            invalidate_tokens = True
+            target.save(update_fields=["password"])
+
+        if invalidate_tokens:
+            target.token_version += 1
+            target.save(update_fields=["token_version"])
 
         record_audit_event(
             request=request,
             actor=actor,
-            facility=facility,
-            action="STAFF_ACCOUNT_PROVISIONED",
+            facility=target.facility,
+            action="STAFF_ACCOUNT_UPDATED",
             entity_type="User",
-            entity_id=str(new_staff.id),
-            details={"new_role": target_role, "email": new_staff.email},
+            entity_id=str(target.id),
+            details={"roles": target.all_roles, "is_active": target.is_active, "scope": target.assignment_scope},
         )
-        return Response(UserProfileSerializer(new_staff).data, status=status.HTTP_201_CREATED)
+        target.refresh_from_db()
+        return Response(UserProfileSerializer(target).data)
+
+    def delete(self, request, pk):
+        actor: User = request.user
+        if not actor.has_any_role({UserRole.SYSTEM_ADMIN}):
+            raise PermissionDenied("Only System Administrators can permanently delete staff accounts.")
+        target = self._get_target(actor, pk)
+        if target.id == actor.id:
+            return Response({"detail": "You cannot delete your own active account."}, status=status.HTTP_400_BAD_REQUEST)
+
+        from appointments.models import Appointment
+        from consultations.models import Visit
+        from referrals.models import Referral
+
+        has_clinical_history = (
+            Visit.objects.filter(attending_staff=target).exists()
+            or Appointment.objects.filter(Q(booked_by=target) | Q(assigned_clinician=target)).exists()
+            or Referral.objects.filter(referred_by=target).exists()
+        )
+        if has_clinical_history:
+            return Response(
+                {
+                    "detail": (
+                        "This staff member has clinical history and cannot be permanently deleted "
+                        "to preserve medical record integrity. Please deactivate the account instead."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        deleted_email = target.email
+        deleted_id = str(target.id)
+        target.delete()
+        record_audit_event(
+            request=request,
+            actor=actor,
+            action="STAFF_ACCOUNT_DELETED",
+            entity_type="User",
+            entity_id=deleted_id,
+            details={"email": deleted_email},
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class StaffAccountToggleActiveView(APIView):
@@ -537,12 +801,17 @@ class StaffAccountToggleActiveView(APIView):
         target = get_object_or_404(User.objects.exclude(role=UserRole.PATIENT), pk=pk)
         if target.id == actor.id:
             return Response({"detail": "You cannot deactivate your own active account."}, status=status.HTTP_400_BAD_REQUEST)
-        if actor.role == UserRole.PHC_ADMIN:
-            if target.facility_id != actor.facility_id or target.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR):
+        if not actor.has_any_role({UserRole.SYSTEM_ADMIN}):
+            if target.facility_id != actor.facility_id or target.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}):
                 raise PermissionDenied("PHC Administrators can only manage staff assigned to their own facility.")
 
         target.is_active = not target.is_active
-        target.save(update_fields=["is_active"])
+        target.token_version += 1
+        update_fields = ["is_active", "token_version"]
+        if not target.is_active:
+            target.last_active_at = None
+            update_fields.append("last_active_at")
+        target.save(update_fields=update_fields)
         record_audit_event(
             request=request,
             actor=actor,

@@ -182,6 +182,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=UserRole.PATIENT,
         db_index=True,
     )
+    secondary_roles = models.JSONField(default=list, blank=True)
     facility = models.ForeignKey(
         "facilities.Facility",
         null=True,
@@ -189,6 +190,21 @@ class User(AbstractBaseUser, PermissionsMixin):
         on_delete=models.SET_NULL,
         related_name="staff_members",
     )
+    assigned_facilities = models.ManyToManyField(
+        "facilities.Facility",
+        blank=True,
+        related_name="multi_assigned_staff",
+    )
+    assignment_scope = models.CharField(
+        max_length=24,
+        choices=[
+            ("facility", "Single Healthcare Centre"),
+            ("multi_facility", "Multiple Healthcare Centres"),
+            ("lga_wide", "Local Government Area (All Centres)"),
+        ],
+        default="facility",
+    )
+    assigned_lga = models.CharField(max_length=80, blank=True, default="Okene")
     assigned_ward = models.CharField(max_length=80, blank=True, default="")
     preferred_ward = models.CharField(max_length=80, blank=True, default="")
     date_of_birth = models.DateField(null=True, blank=True)
@@ -199,10 +215,12 @@ class User(AbstractBaseUser, PermissionsMixin):
     can_access_sensitive_clinical = models.BooleanField(default=False)
     mfa_enabled = models.BooleanField(default=False)
     onboarding_completed = models.BooleanField(default=False)
+    guided_tour_progress = models.JSONField(default=dict, blank=True)
     failed_login_attempts = models.PositiveSmallIntegerField(default=0)
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    token_version = models.PositiveIntegerField(default=1)
     last_active_at = models.DateTimeField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -226,20 +244,82 @@ class User(AbstractBaseUser, PermissionsMixin):
         return f"{self.first_name} {self.last_name}".strip()
 
     @property
+    def all_roles(self) -> list[str]:
+        if self.role == UserRole.PATIENT:
+            return [UserRole.PATIENT]
+        roles = [self.role]
+        for r in self.secondary_roles or []:
+            if isinstance(r, str) and r in STAFF_ROLE_VALUES and r not in roles:
+                roles.append(r)
+        return roles
+
+    def has_any_role(self, allowed_roles) -> bool:
+        return any(r in allowed_roles for r in self.all_roles)
+
+    @property
     def is_staff_role(self) -> bool:
-        return self.role in STAFF_ROLE_VALUES
+        return any(r in STAFF_ROLE_VALUES for r in self.all_roles)
 
     @property
     def permissions_list(self) -> list[str]:
-        base = list(ROLE_PERMISSIONS.get(self.role, []))
-        if self.can_access_sensitive_clinical and "patients:read_sensitive" not in base:
-            base.append("patients:read_sensitive")
-        return base
+        perms: list[str] = []
+        seen: set[str] = set()
+        for r in self.all_roles:
+            for p in ROLE_PERMISSIONS.get(r, []):
+                if p not in seen:
+                    seen.add(p)
+                    perms.append(p)
+        if self.can_access_sensitive_clinical and "patients:read_sensitive" not in seen:
+            perms.append("patients:read_sensitive")
+        return perms
+
+    def get_assigned_facilities_list(self) -> list[dict]:
+        from facilities.models import Facility
+
+        if self.assignment_scope == "lga_wide":
+            qs = Facility.objects.filter(is_active=True)
+            if self.assigned_lga:
+                lga_qs = qs.filter(lga__iexact=self.assigned_lga)
+                if lga_qs.exists():
+                    qs = lga_qs
+            return [{"id": str(f.id), "name": f.name, "ward": f.ward, "lga": f.lga} for f in qs.order_by("name")]
+
+        fac_map: dict[str, dict] = {}
+        if self.facility_id and self.facility:
+            fac_map[str(self.facility_id)] = {
+                "id": str(self.facility.id),
+                "name": self.facility.name,
+                "ward": self.facility.ward,
+                "lga": self.facility.lga,
+            }
+        for f in self.assigned_facilities.filter(is_active=True).order_by("name"):
+            fac_map[str(f.id)] = {"id": str(f.id), "name": f.name, "ward": f.ward, "lga": f.lga}
+
+        if not fac_map and self.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}):
+            qs = Facility.objects.filter(is_active=True)
+            return [{"id": str(f.id), "name": f.name, "ward": f.ward, "lga": f.lga} for f in qs.order_by("name")]
+
+        return list(fac_map.values())
+
+    def get_assignment_label(self) -> str:
+        if self.assignment_scope == "lga_wide":
+            lga_name = self.assigned_lga or "Okene"
+            return f"All {lga_name} LGA Healthcare Centres"
+        if self.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}) and not self.facility_id:
+            lga_name = self.assigned_lga or "Okene"
+            return f"All Participating {lga_name} LGA Facilities"
+        facs = self.get_assigned_facilities_list()
+        if not facs:
+            return "No Assigned Healthcare Centre"
+        if len(facs) == 1:
+            f = facs[0]
+            return f"{f['name']} ({f['ward']} Ward)"
+        return f"{facs[0]['name']} (+{len(facs) - 1} more)"
 
     def has_role_permission(self, permission_code: str) -> bool:
         if not self.is_active:
             return False
-        if self.role == UserRole.SYSTEM_ADMIN and permission_code.startswith("admin:"):
+        if UserRole.SYSTEM_ADMIN in self.all_roles and permission_code.startswith("admin:"):
             return True
         return permission_code in self.permissions_list
 

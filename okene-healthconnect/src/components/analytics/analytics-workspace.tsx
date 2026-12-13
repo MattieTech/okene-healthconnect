@@ -38,6 +38,7 @@ type AnalyticsWorkspaceProps = {
   followUps: FollowUpTasksResponse | null;
   patients: PatientListItem[];
   activePeriod: "daily" | "weekly" | "monthly" | "quarterly";
+  initialTab?: "ai" | "followups" | "stock" | "nhmis";
   canConfigureRules: boolean;
   canEvaluateOrReview: boolean;
 };
@@ -323,10 +324,11 @@ export function AnalyticsWorkspace({
   followUps,
   patients,
   activePeriod,
+  initialTab = "nhmis",
   canConfigureRules,
   canEvaluateOrReview,
 }: AnalyticsWorkspaceProps) {
-  const [tab, setTab] = useState<"ai" | "followups" | "stock" | "nhmis">("nhmis");
+  const [tab, setTab] = useState<"ai" | "followups" | "stock" | "nhmis">(initialTab);
   const [evalState, evalAction, evalPending] = useActionState(evaluateRulesAction, { status: "idle" });
   const [createFuState, createFuAction, createFuPending] = useActionState(createFollowUpAction, { status: "idle" });
 

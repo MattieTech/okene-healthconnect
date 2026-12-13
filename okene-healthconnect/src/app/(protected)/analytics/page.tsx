@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 type AnalyticsPageProps = {
-  searchParams: Promise<{ period?: string }>;
+  searchParams: Promise<{ period?: string; tab?: string }>;
 };
 
 async function AnalyticsPageContent({ searchParams }: AnalyticsPageProps) {
@@ -37,13 +37,19 @@ async function AnalyticsPageContent({ searchParams }: AnalyticsPageProps) {
       ? rawPeriod
       : "monthly";
 
+  const rawTab = sp.tab ?? "nhmis";
+  const initialTab =
+    rawTab === "ai" || rawTab === "followups" || rawTab === "stock" || rawTab === "nhmis" ? rawTab : "nhmis";
+
   const canConfigureRules =
-    profile.role === "clinician" || profile.role === "phc_admin" || profile.role === "system_admin";
+    profile.allRoles.includes("clinician") ||
+    profile.allRoles.includes("phc_admin") ||
+    profile.allRoles.includes("system_admin");
   const canEvaluateOrReview =
-    profile.role === "clinician" ||
-    profile.role === "nurse_midwife" ||
-    profile.role === "phc_admin" ||
-    profile.role === "pharmacist";
+    profile.allRoles.includes("clinician") ||
+    profile.allRoles.includes("nurse_midwife") ||
+    profile.allRoles.includes("phc_admin") ||
+    profile.allRoles.includes("pharmacist");
 
   const [rules, alerts, mlReadiness, report, followUps, patientsRes] = await Promise.all([
     fetchRecommendationRules(),
@@ -81,6 +87,7 @@ async function AnalyticsPageContent({ searchParams }: AnalyticsPageProps) {
           followUps={followUps}
           patients={patientsRes?.results ?? []}
           activePeriod={period}
+          initialTab={initialTab}
           canConfigureRules={canConfigureRules}
           canEvaluateOrReview={canEvaluateOrReview}
         />

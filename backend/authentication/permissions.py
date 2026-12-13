@@ -15,7 +15,7 @@ class HasRolePermission(BasePermission):
             return False
 
         allowed_roles = getattr(view, "allowed_roles", None)
-        if allowed_roles is not None and user.role not in allowed_roles:
+        if allowed_roles is not None and not user.has_any_role(allowed_roles):
             return False
 
         required_perm = getattr(view, "required_permission", None)
