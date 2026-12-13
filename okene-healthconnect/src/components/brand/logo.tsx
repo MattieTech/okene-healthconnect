@@ -5,15 +5,15 @@ import { cn } from "@/lib/utils";
 export function LogoMark({ className, inverse = false }: { className?: string; inverse?: boolean }) {
   return (
     <svg viewBox="0 0 40 40" aria-hidden="true" className={cn("size-9", className)}>
-      <rect width="40" height="40" rx="12" fill={inverse ? "#FFFFFF" : "#FCE7EF"} />
+      <rect width="40" height="40" rx="12" fill={inverse ? "#FFFFFF" : "#FDE6EF"} />
       <path
         d="M20 30.5s-9.5-5.6-9.5-12.4c0-3.2 2.4-5.6 5.4-5.6 1.8 0 3.3.9 4.1 2.2.8-1.3 2.3-2.2 4.1-2.2 3 0 5.4 2.4 5.4 5.6 0 6.8-9.5 12.4-9.5 12.4Z"
         fill="none"
-        stroke={inverse ? "#A91F55" : "#E83E78"}
+        stroke={inverse ? "#D83B79" : "#F06299"}
         strokeWidth="2.2"
         strokeLinejoin="round"
       />
-      <path d="M20 17v7M16.5 20.5h7" stroke="#A91F55" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M20 17v7M16.5 20.5h7" stroke="#D83B79" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
