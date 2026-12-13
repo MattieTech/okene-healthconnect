@@ -270,15 +270,15 @@ export function WorkspaceHeader({
       <InactivityGuard />
       <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-md print:hidden">
         {/* Tier 1: Primary Navigation Bar */}
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-          <div className="flex shrink-0 items-center gap-3">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2.5 px-4 sm:px-6">
+          <div className="flex shrink-0 items-center gap-2.5">
             <Logo />
             <span className="hidden rounded-full border border-line bg-soft px-2.5 py-0.5 text-[11px] font-bold text-berry 2xl:inline-flex">
               {ROLE_LABELS[profile.role]}
             </span>
           </div>
 
-          <nav aria-label="Primary sections" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="Primary sections" className="hidden min-w-0 items-center gap-1 overflow-x-auto lg:flex">
             {visibleGroups.map((group) => {
               const isActive = group.id === currentGroup?.id;
               return (
@@ -287,7 +287,7 @@ export function WorkspaceHeader({
                   type="button"
                   onClick={() => setSelectedGroupId(group.id)}
                   className={cn(
-                    "inline-flex h-9 cursor-pointer items-center rounded-full px-3 text-xs font-bold whitespace-nowrap transition-all",
+                    "inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-2.5 text-xs font-bold whitespace-nowrap transition-all xl:px-3",
                     isActive
                       ? "bg-berry text-white shadow-xs"
                       : "text-muted hover:bg-soft hover:text-berry",
@@ -299,23 +299,28 @@ export function WorkspaceHeader({
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <GlobalCallAndNotificationBar currentUserId={profile.id} />
 
-            <div className="hidden items-center gap-2 rounded-full border border-line bg-warm py-1 pr-3 pl-1.5 sm:flex">
+            <div
+              title={fullName}
+              className="hidden items-center gap-1.5 rounded-full border border-line bg-warm p-1 sm:flex xl:pr-2.5"
+            >
               <span className="inline-flex size-6 items-center justify-center rounded-full bg-blush text-[11px] font-extrabold text-berry">
                 {getInitials(profile)}
               </span>
-              <span className="max-w-28 truncate text-xs font-semibold text-ink">{fullName}</span>
+              <span className="hidden max-w-24 truncate text-xs font-semibold text-ink xl:inline">{fullName}</span>
             </div>
 
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink transition-colors hover:border-berry/30 hover:bg-blush hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white px-2.5 text-xs font-semibold text-ink transition-colors hover:border-berry/30 hover:bg-blush hover:text-berry focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:px-3"
               >
                 <LogOut className="size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Sign out</span>
+                <span className="hidden xl:inline">Sign out</span>
               </button>
             </form>
 
@@ -333,7 +338,7 @@ export function WorkspaceHeader({
         {/* Tier 2: Contextual Sub-Navigation Strip */}
         {currentGroup && (
           <div className="hidden border-t border-line/70 bg-warm/80 lg:block">
-            <div className="mx-auto flex h-11 max-w-6xl items-center gap-1.5 px-5 sm:px-8">
+            <div className="mx-auto flex h-11 max-w-7xl items-center gap-1.5 px-4 sm:px-6">
               <span className="mr-2 text-[11px] font-bold uppercase tracking-wider text-muted">
                 {currentGroup.label}:
               </span>
