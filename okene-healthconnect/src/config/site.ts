@@ -68,6 +68,7 @@ export const routes = {
   education: "/education",
   offlineSync: "/offline-sync",
   analytics: "/analytics",
+  auditLogs: "/audit-logs",
   telehealth: "/telehealth",
   staffAccounts: "/staff-accounts",
   waitingRoom: "/waiting-room",

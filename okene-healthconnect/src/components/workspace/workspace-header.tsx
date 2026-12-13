@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   Baby,
@@ -12,23 +13,24 @@ import {
   Compass,
   FileText,
   Home,
+  Languages,
   LayoutDashboard,
   LogOut,
   type LucideIcon,
-  Menu,
   Microscope,
   Pill,
   Send,
+  ShieldCheck,
   Stethoscope,
   Syringe,
   UserCog,
   Users,
   Video,
   Wifi,
-  X,
 } from "lucide-react";
 import { InactivityGuard } from "@/components/auth/inactivity-guard";
 import { Logo } from "@/components/brand/logo";
+import { DURATION, EASE_CALM, SPRING_GENTLE } from "@/components/motion/motion-config";
 import { GlobalCallAndNotificationBar } from "@/components/telehealth/global-call-and-notification-bar";
 import { routes } from "@/config/site";
 import { signOutAction } from "@/lib/auth/actions";
@@ -67,6 +69,7 @@ type NavKey =
   | "education"
   | "offline_sync"
   | "analytics"
+  | "audit_logs"
   | "telehealth"
   | "staff_accounts"
   | "disease_management"
@@ -102,6 +105,39 @@ export function WorkspaceHeader({
   activeNav: NavKey;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [lang, setLang] = useState<"en" | "ebira">("en");
+  const prefersReduced = useReducedMotion();
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("okene_lang");
+      if (saved === "ebira" || saved === "en") setLang(saved);
+    } catch {
+      // Ignore
+    }
+    const onLangChanged = (e: Event) => {
+      const next = (e as CustomEvent<"en" | "ebira">).detail;
+      if (next === "en" || next === "ebira") setLang(next);
+    };
+    window.addEventListener("ohc:lang-changed", onLangChanged);
+    return () => window.removeEventListener("ohc:lang-changed", onLangChanged);
+  }, []);
+
+  async function toggleMobileLanguage() {
+    const next: "en" | "ebira" = lang === "en" ? "ebira" : "en";
+    setLang(next);
+    window.dispatchEvent(new CustomEvent("ohc:lang-changed", { detail: next }));
+    try {
+      localStorage.setItem("okene_lang", next);
+    } catch {
+      // Ignore
+    }
+    await fetch("/api/notifications/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preferred_language: next }),
+    }).catch(() => {});
+  }
 
   const hasAnyRole = (list: readonly UserRole[]) => profile.allRoles.some((r) => list.includes(r));
   const canAccessPatientRegistry = hasAnyRole(PATIENT_REGISTRY_ROLES);
@@ -250,6 +286,7 @@ export function WorkspaceHeader({
               { key: "education", label: "Education & Feedback", href: routes.education, icon: BookOpen, visible: true },
               { key: "offline_sync", label: "Offline Sync", href: routes.offlineSync, icon: Wifi, visible: true },
               { key: "analytics", label: "Analytics & Reports", href: routes.analytics, icon: BarChart3, visible: canAccessAnalytics },
+              { key: "audit_logs", label: "Audit Trail", href: routes.auditLogs, icon: ShieldCheck, visible: canManageStaff },
             ],
           },
         ];
@@ -356,10 +393,27 @@ export function WorkspaceHeader({
               type="button"
               data-tour="mobile-menu-button"
               onClick={() => setMobileOpen((prev) => !prev)}
-              aria-label="Toggle workspace menu"
-              className="inline-flex size-9 items-center justify-center rounded-full border border-line bg-white text-ink lg:hidden"
+              aria-expanded={mobileOpen}
+              aria-label={mobileOpen ? "Close workspace menu" : "Open workspace menu"}
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-line bg-white text-ink transition-colors duration-200 hover:border-berry/30 hover:bg-soft hover:text-berry active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
             >
-              {mobileOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+              <span className="relative flex size-5 flex-col items-center justify-center" aria-hidden="true">
+                <motion.span
+                  className="absolute h-[2px] w-4 rounded-full bg-current"
+                  animate={mobileOpen ? { rotate: 45, y: 0 } : { rotate: 0, y: -5 }}
+                  transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
+                />
+                <motion.span
+                  className="absolute h-[2px] w-4 rounded-full bg-current"
+                  animate={mobileOpen ? { opacity: 0, scaleX: 0.35 } : { opacity: 1, scaleX: 1 }}
+                  transition={prefersReduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_CALM }}
+                />
+                <motion.span
+                  className="absolute h-[2px] w-4 rounded-full bg-current"
+                  animate={mobileOpen ? { rotate: -45, y: 0 } : { rotate: 0, y: 5 }}
+                  transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
+                />
+              </span>
             </button>
           </div>
         </div>
@@ -395,9 +449,16 @@ export function WorkspaceHeader({
         )}
 
         {/* Mobile Drawer */}
-        {mobileOpen && (
-          <div className="border-t border-line bg-white px-5 py-4 lg:hidden">
-            <div className="space-y-4">
+        <AnimatePresence>
+          {mobileOpen && (
+            <motion.div
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={prefersReduced ? { duration: 0 } : { duration: 0.24, ease: EASE_CALM }}
+              className="overflow-hidden border-t border-line bg-white lg:hidden"
+            >
+              <div className="space-y-4 px-5 py-4">
               {visibleGroups.map((group) => (
                 <div key={group.id}>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-muted">{group.label}</p>
@@ -435,7 +496,16 @@ export function WorkspaceHeader({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void toggleMobileLanguage()}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3.5 text-xs font-bold text-ink transition-colors hover:border-berry/35 hover:bg-blush hover:text-berry"
+                  >
+                    <Languages className="size-3.5" aria-hidden="true" />
+                    <span>{lang === "ebira" ? "Language: Ebira" : "Language: English"}</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -459,9 +529,10 @@ export function WorkspaceHeader({
                   </form>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
     </>
   );

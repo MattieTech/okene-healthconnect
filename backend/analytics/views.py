@@ -135,7 +135,7 @@ class WorkspaceOverviewAPIView(APIView):
                 {"label": "Active Okene Facilities", "value": Facility.objects.filter(is_active=True).count(), "hint": "PHCs & Reference Hospital", "href": "/centres"},
                 {"label": "Authorised Staff & Supervisors", "value": User.objects.exclude(role=UserRole.PATIENT).filter(is_active=True).count(), "hint": "Across 9 non-patient RBAC roles", "href": "/staff-accounts?status=active"},
                 {"label": "Registered Patients (LGA)", "value": patients_qs.count(), "hint": "Unified OKN-PHC records", "href": "/patients"},
-                {"label": "Tamper-Evident Audit Events", "value": AuditLog.objects.count(), "hint": "SHA-256 hash-chained ledger", "href": "/analytics"},
+                {"label": "Tamper-Evident Audit Events", "value": AuditLog.objects.count(), "hint": "SHA-256 hash-chained ledger", "href": "/audit-logs"},
             ],
             UserRole.PHC_ADMIN: [
                 {"label": "Registered Facility Patients", "value": patients_qs.count(), "hint": "Primary facility registry", "href": "/patients"},

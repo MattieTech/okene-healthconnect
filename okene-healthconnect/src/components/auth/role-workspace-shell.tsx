@@ -282,9 +282,10 @@ export async function RoleWorkspaceShell({
         )}
 
         {overview?.audit_integrity && (
-          <section
+          <Link
+            href={routes.auditLogs}
             data-tour="staff-audit-banner"
-            className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7"
+            className="group block rounded-3xl border border-line bg-white p-6 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40 sm:p-7"
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3.5">
@@ -292,7 +293,7 @@ export async function RoleWorkspaceShell({
                   <CheckCircle2 className="size-5" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="text-base font-bold text-ink">
+                  <h2 className="text-base font-bold text-ink group-hover:text-berry">
                     Security &amp; Activity Audit Log:{" "}
                     <span className={overview.audit_integrity.valid ? "text-emerald-700" : "text-berry"}>
                       {overview.audit_integrity.valid ? "Verified & Intact" : "Review Required"}
@@ -304,8 +305,12 @@ export async function RoleWorkspaceShell({
                   </p>
                 </div>
               </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-soft px-4 py-2 text-xs font-bold text-berry transition-colors group-hover:bg-berry group-hover:text-white">
+                <span>View Full Audit Trail</span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </span>
             </div>
-          </section>
+          </Link>
         )}
 
         <section className="space-y-4">

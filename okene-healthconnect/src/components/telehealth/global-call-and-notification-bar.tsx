@@ -59,11 +59,18 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
     } catch {
       // Ignore storage errors
     }
+    const onLangChanged = (e: Event) => {
+      const next = (e as CustomEvent<"en" | "ebira">).detail;
+      if (next === "en" || next === "ebira") setLang(next);
+    };
+    window.addEventListener("ohc:lang-changed", onLangChanged);
+    return () => window.removeEventListener("ohc:lang-changed", onLangChanged);
   }, []);
 
   async function toggleLanguage() {
     const next: "en" | "ebira" = lang === "en" ? "ebira" : "en";
     setLang(next);
+    window.dispatchEvent(new CustomEvent("ohc:lang-changed", { detail: next }));
     try {
       localStorage.setItem("okene_lang", next);
     } catch {
@@ -190,7 +197,7 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
         onClick={() => void toggleLanguage()}
         title="Switch language (English / Ebira)"
         aria-label={`Current language: ${lang === "ebira" ? "Ebira" : "English"}. Click to switch.`}
-        className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-line bg-warm px-2.5 text-[11px] font-bold text-ink transition-colors hover:border-berry/40 hover:bg-blush hover:text-berry"
+        className="hidden h-9 cursor-pointer items-center gap-1 rounded-full border border-line bg-warm px-2.5 text-[11px] font-bold text-ink transition-colors hover:border-berry/40 hover:bg-blush hover:text-berry lg:inline-flex"
       >
         <Languages className="size-3.5" aria-hidden="true" />
         <span>{lang === "ebira" ? "EBIRA" : "EN"}</span>

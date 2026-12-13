@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework import generics, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -44,9 +45,33 @@ class AuditLogListView(generics.ListAPIView):
     def get_queryset(self):
         user = self.request.user
         qs = AuditLog.objects.select_related("actor_user", "facility").all()
-        if user.role == "phc_admin" and user.facility_id:
-            qs = qs.filter(facility_id=user.facility_id)
-        return qs[:100]
+        if not user.has_any_role({"system_admin", "lga_supervisor"}) and user.assignment_scope != "lga_wide":
+            fac_ids = [f["id"] for f in user.get_assigned_facilities_list()]
+            if fac_ids:
+                qs = qs.filter(facility_id__in=fac_ids)
+            else:
+                qs = qs.none()
+
+        q = self.request.query_params.get("q", "").strip()
+        if q:
+            qs = qs.filter(
+                Q(action__icontains=q)
+                | Q(entity_type__icontains=q)
+                | Q(entity_id__icontains=q)
+                | Q(actor_role__icontains=q)
+                | Q(actor_user__first_name__icontains=q)
+                | Q(actor_user__last_name__icontains=q)
+                | Q(actor_user__email__icontains=q)
+                | Q(facility__name__icontains=q)
+            )
+        action_f = self.request.query_params.get("action", "").strip()
+        if action_f:
+            qs = qs.filter(action=action_f)
+        role_f = self.request.query_params.get("role", "").strip()
+        if role_f:
+            qs = qs.filter(actor_role=role_f)
+
+        return qs[:200]
 
 
 class AuditChainVerifyView(APIView):

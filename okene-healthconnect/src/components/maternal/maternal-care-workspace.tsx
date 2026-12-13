@@ -188,18 +188,30 @@ export function MaternalCareWorkspace({
       {/* KPIs */}
       {episodesData && (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+          <a
+            href="#anc-episodes"
+            className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+          >
             <p className="text-xs font-bold text-muted uppercase">Active ANC Pregnancies</p>
             <p className="mt-1.5 text-3xl font-extrabold text-berry">{episodesData.active_pregnancies}</p>
-          </div>
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+            <p className="mt-1 text-[11px] font-semibold text-berry">View ANC registry ↓</p>
+          </a>
+          <a
+            href="#anc-episodes"
+            className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+          >
             <p className="text-xs font-bold text-muted uppercase">High-Risk Flagged for Review</p>
             <p className="mt-1.5 text-3xl font-extrabold text-berry">{episodesData.high_risk_pregnancies}</p>
-          </div>
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+            <p className="mt-1 text-[11px] font-semibold text-berry">View risk alerts ↓</p>
+          </a>
+          <a
+            href="#anc-episodes"
+            className="rounded-2xl border border-line bg-white p-5 shadow-soft transition-all hover:-translate-y-0.5 hover:border-berry/40"
+          >
             <p className="text-xs font-bold text-muted uppercase">Postnatal Visits Logged</p>
             <p className="mt-1.5 text-3xl font-extrabold text-ink">{postnatalVisits.length}</p>
-          </div>
+            <p className="mt-1 text-[11px] font-semibold text-berry">View PNC records ↓</p>
+          </a>
         </section>
       )}
 
@@ -250,7 +262,7 @@ export function MaternalCareWorkspace({
       )}
 
       {/* Active ANC Episodes & Risk Monitoring */}
-      <section className="rounded-3xl border border-line bg-white p-6 shadow-soft">
+      <section id="anc-episodes" className="rounded-3xl border border-line bg-white p-6 shadow-soft">
         <h2 className="text-lg font-bold text-ink">Antenatal Care Registry &amp; Maternal Risk Monitoring ({episodes.length})</h2>
 
         {episodes.length === 0 ? (
