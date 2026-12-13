@@ -104,6 +104,47 @@ async function showBrowserNotification(
   }
 }
 
+export function LanguageToggleButton({ className = "" }: { className?: string }) {
+  const [lang, setLang] = useState<"en" | "ebira">("en");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("okene_lang");
+      if (saved === "en" || saved === "ebira") setLang(saved);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  async function toggleLanguage() {
+    const next: "en" | "ebira" = lang === "en" ? "ebira" : "en";
+    setLang(next);
+    try {
+      localStorage.setItem("okene_lang", next);
+    } catch {
+      // Ignore
+    }
+    await fetch("/api/notifications/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preferred_language: next }),
+    }).catch(() => {});
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void toggleLanguage()}
+      title="Switch language (English / Ebira)"
+      aria-label={`Current language: ${lang === "ebira" ? "Ebira" : "English"}. Click to switch.`}
+      className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3 text-[11px] font-bold text-ink transition-colors hover:border-berry/40 hover:bg-blush hover:text-berry ${className}`}
+    >
+      <Languages className="size-3.5" aria-hidden="true" />
+      <span>{lang === "ebira" ? "EBIRA" : "EN"}</span>
+    </button>
+  );
+}
+
 export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId: string }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -116,7 +157,6 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
   const [acceptedCall, setAcceptedCall] = useState<TelehealthCallItem | null>(null);
   const [messagePopup, setMessagePopup] = useState<InboxItem | null>(null);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">("granted");
-  const [lang, setLang] = useState<"en" | "ebira">("en");
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const initializedInboxRef = useRef(false);
@@ -124,12 +164,6 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
   const notifiedCallIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("okene_lang");
-      if (saved === "en" || saved === "ebira") setLang(saved);
-    } catch {
-      // Ignore storage errors
-    }
     if (typeof window === "undefined" || !("Notification" in window)) {
       setNotifPerm("unsupported");
     } else {
@@ -184,21 +218,6 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
     if (result === "granted") {
       void syncWebPushSubscription();
     }
-  }
-
-  async function toggleLanguage() {
-    const next: "en" | "ebira" = lang === "en" ? "ebira" : "en";
-    setLang(next);
-    try {
-      localStorage.setItem("okene_lang", next);
-    } catch {
-      // Ignore
-    }
-    await fetch("/api/notifications/preferences", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ preferred_language: next }),
-    }).catch(() => {});
   }
 
   const loadInbox = useCallback(async () => {
@@ -381,16 +400,7 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
         </button>
       )}
 
-      <button
-        type="button"
-        onClick={() => void toggleLanguage()}
-        title="Switch language (English / Ebira)"
-        aria-label={`Current language: ${lang === "ebira" ? "Ebira" : "English"}. Click to switch.`}
-        className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-line bg-warm px-2.5 text-[11px] font-bold text-ink transition-colors hover:border-berry/40 hover:bg-blush hover:text-berry"
-      >
-        <Languages className="size-3.5" aria-hidden="true" />
-        <span>{lang === "ebira" ? "EBIRA" : "EN"}</span>
-      </button>
+      <LanguageToggleButton className="hidden lg:inline-flex" />
 
       <div className="relative" ref={dropdownRef}>
         <button
