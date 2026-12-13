@@ -273,12 +273,9 @@ export function WorkspaceHeader({
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2.5 px-4 sm:px-6">
           <div className="flex shrink-0 items-center gap-2.5">
             <Logo />
-            <span className="hidden rounded-full border border-line bg-soft px-2.5 py-0.5 text-[11px] font-bold text-berry 2xl:inline-flex">
-              {ROLE_LABELS[profile.role]}
-            </span>
           </div>
 
-          <nav aria-label="Primary sections" className="hidden min-w-0 items-center gap-1 overflow-x-auto lg:flex">
+          <nav aria-label="Primary sections" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
             {visibleGroups.map((group) => {
               const isActive = group.id === currentGroup?.id;
               return (
