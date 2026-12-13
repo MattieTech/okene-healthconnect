@@ -251,12 +251,29 @@ export function GuidedTourProvider({ profile }: { profile: UserProfileSummary })
       activeElementRef.current = el;
 
       const rect = el.getBoundingClientRect();
-      const topSafe = 115; // Sticky WorkspaceHeader height
-      const bottomSafe = window.innerWidth < 768 ? 90 : 32;
-      const needsScroll = rect.top < topSafe || rect.bottom > window.innerHeight - bottomSafe;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const topSafe = vw < 640 ? 78 : 116; // Sticky WorkspaceHeader height
+      const tooltipReserve = vw < 640 ? 275 : 300;
+      const hasSideRoom = rect.width < vw - 390;
+
+      // Check whether the element is already positioned with enough room for the tooltip
+      const spaceBelow = vh - rect.bottom - 16;
+      const spaceAbove = rect.top - topSafe;
+      const hasVerticalRoom = spaceBelow >= tooltipReserve || spaceAbove >= tooltipReserve;
+      const isOffscreen = rect.top < topSafe || rect.bottom > vh - 20;
+      const needsScroll = isOffscreen || (!hasSideRoom && !hasVerticalRoom);
 
       if (needsScroll) {
-        el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+        if (rect.height <= vh - topSafe - tooltipReserve) {
+          // Scroll so target sits right below the header, leaving the lower viewport open for the tooltip
+          const targetScrollY = Math.max(0, window.scrollY + rect.top - topSafe - 8);
+          window.scrollTo({ top: targetScrollY, behavior: "smooth" });
+        } else {
+          // Tall section: align top cleanly below sticky header
+          const targetScrollY = Math.max(0, window.scrollY + rect.top - topSafe);
+          window.scrollTo({ top: targetScrollY, behavior: "smooth" });
+        }
         scrollTimer = window.setTimeout(() => {
           if (cancelled) return;
           setTargetRect(measureElement(el, padding));
@@ -265,7 +282,7 @@ export function GuidedTourProvider({ profile }: { profile: UserProfileSummary })
               setTargetRect(measureElement(el, padding));
             }
           }, 220);
-        }, 360);
+        }, 380);
       } else {
         setTargetRect(measureElement(el, padding));
       }

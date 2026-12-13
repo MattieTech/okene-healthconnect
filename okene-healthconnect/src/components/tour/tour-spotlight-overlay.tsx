@@ -39,12 +39,12 @@ function computeTooltipPosition(
 ): TooltipCoords {
   const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
   const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-  const edgePad = 16;
-  const gap = 16;
+  const edgePad = 14;
+  const gap = 14;
 
-  // Mobile layout: dock cleanly opposite the target so it never overflows
+  // Mobile layout: dock at bottom or top edge opposite the target (overlay z-[95] sits above tab bar)
   if (vw < 640) {
-    const mobileWidth = Math.min(400, vw - 24);
+    const mobileWidth = Math.min(390, vw - 24);
     const mobileLeft = Math.round((vw - mobileWidth) / 2);
     if (!targetRect) {
       return {
@@ -53,13 +53,15 @@ function computeTooltipPosition(
         width: mobileWidth,
       };
     }
+    const spaceBelow = vh - (targetRect.top + targetRect.height) - edgePad;
+    const spaceAbove = targetRect.top - edgePad;
     const targetCenterY = targetRect.top + targetRect.height / 2;
-    const placeTop = targetCenterY > vh * 0.48;
+    const placeTop = spaceAbove > spaceBelow && targetCenterY > vh * 0.45;
     const top = placeTop
-      ? Math.max(edgePad, Math.min(targetRect.top - tooltipHeight - gap, vh - tooltipHeight - 84))
-      : Math.min(vh - tooltipHeight - 84, Math.max(edgePad, targetRect.top + targetRect.height + gap));
+      ? edgePad
+      : Math.max(edgePad, vh - tooltipHeight - edgePad);
     return {
-      top: Math.max(edgePad, top),
+      top,
       left: mobileLeft,
       width: mobileWidth,
     };
@@ -119,26 +121,19 @@ function computeTooltipPosition(
     preferredPlacement && preferredPlacement !== "auto"
       ? [
           preferredPlacement,
-          ...(["bottom", "top", "right", "left"] as const).filter((s) => s !== preferredPlacement),
+          ...(["right", "left", "bottom", "top"] as const).filter((s) => s !== preferredPlacement),
         ]
-      : ["bottom", "right", "top", "left"];
+      : ["right", "left", "bottom", "top"];
 
   for (const side of order) {
     const coords = tryPlace(side);
     if (coords) return coords;
   }
 
-  // Fallback: place in whichever vertical half has more room
-  if (spaceBelow >= spaceAbove) {
-    return {
-      top: clampY(targetRect.top + targetRect.height + gap),
-      left: clampX(targetRect.left + targetRect.width / 2 - width / 2),
-      width,
-    };
-  }
+  // Fallback for full-screen / oversized targets: dock cleanly at bottom-right so the target's top/heading & main content stay unobstructed
   return {
-    top: clampY(targetRect.top - tooltipHeight - gap),
-    left: clampX(targetRect.left + targetRect.width / 2 - width / 2),
+    top: Math.max(edgePad, vh - tooltipHeight - edgePad),
+    left: Math.max(edgePad, vw - width - edgePad),
     width,
   };
 }
@@ -162,8 +157,8 @@ export function TourSpotlightOverlay({
   const progressPct = totalSteps > 0 ? Math.round(((stepIndex + 1) / totalSteps) * 100) : 0;
 
   const updatePosition = useCallback(() => {
-    const height = cardRef.current?.offsetHeight || 290;
-    const next = computeTooltipPosition(targetRect, 388, height, step?.placement ?? "auto");
+    const height = cardRef.current?.offsetHeight || 260;
+    const next = computeTooltipPosition(targetRect, 352, height, step?.placement ?? "auto");
     setCoords(next);
   }, [targetRect, step?.placement]);
 
@@ -286,7 +281,7 @@ export function TourSpotlightOverlay({
             />
           </div>
 
-          <div className="p-5 sm:p-6">
+          <div className="p-4 sm:p-5">
             {/* Step badge + close/skip */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
