@@ -8,3 +8,4 @@ dj-database-url>=2.3.0
 psycopg[binary]>=3.2.0
 python-dotenv>=1.0.1
 qrcode>=8.0
+pywebpush>=2.0.0
