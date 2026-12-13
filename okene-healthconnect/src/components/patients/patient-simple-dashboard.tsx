@@ -293,6 +293,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
         {/* 4. Health Reminders */}
         <Reveal delay={0.08}>
           <section
+            data-tour="patient-health-reminders"
             aria-labelledby="reminders-heading"
             className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7"
           >
@@ -333,6 +334,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
         <Reveal delay={0.1}>
           <section
             id="patient-help"
+            data-tour="patient-help-section"
             aria-labelledby="help-heading"
             className="rounded-3xl border border-berry/20 bg-soft p-6 shadow-soft sm:p-7"
           >

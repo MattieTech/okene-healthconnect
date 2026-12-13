@@ -7,8 +7,8 @@ const PATIENT_TOUR: RoleTourConfig = {
   roleTitle: "Patient / Caregiver",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "We're glad to have you here. Let's take a quick tour to help you understand how to book appointments, find nearby clinics, chat with healthcare workers, and access your health records.",
-  estimatedTime: "2 mins",
+    "We're glad to have you here. Let's take a quick tour of every feature available to you—booking appointments, finding Okene clinics, telehealth chat, health records, QR cards, reminders, and support.",
+  estimatedTime: "2–3 mins",
   steps: [
     {
       id: "patient-welcome",
@@ -33,13 +33,13 @@ const PATIENT_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
-      id: "patient-centres",
-      badge: "Facilities",
-      title: "Find Healthcare Facilities in Okene",
+      id: "patient-my-appointments",
+      badge: "Booking History",
+      title: "View Appointments & Queue History",
       description:
-        "Explore all participating Primary Healthcare Centres across Okene LGA, including their wards, services, and opening hours.",
-      howToUse: "Open 'Find a Health Facility' to locate the closest clinic near your ward.",
-      target: '[data-tour="patient-action-centres"]',
+        "See all your booked visits, check your live queue number, or reschedule an upcoming clinic date.",
+      howToUse: "Click 'My Appointments' anytime to manage your scheduled visits.",
+      target: '[data-tour="patient-action-appointments"]',
       route: routes.patientDashboard,
       placement: "auto",
     },
@@ -57,7 +57,7 @@ const PATIENT_TOUR: RoleTourConfig = {
     {
       id: "patient-records",
       badge: "Health Records",
-      title: "Access Your Health Records & QR Card",
+      title: "Access Health Records & QR Card",
       description:
         "View your medical summary, immunisation history, dependent child records, and printable scannable QR Health Card.",
       howToUse: "Open 'My Health Records' and show your QR card at the clinic reception desk.",
@@ -66,13 +66,46 @@ const PATIENT_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
-      id: "patient-upcoming",
-      badge: "Booking History",
-      title: "Track Upcoming Visits & Queue Status",
+      id: "patient-centres",
+      badge: "Facilities",
+      title: "Find Healthcare Facilities in Okene",
       description:
-        "Check your next confirmed visit, clinic date, time, and live status (Confirmed, Checked In, or With Doctor).",
-      howToUse: "Scroll here anytime to check your visit details or reschedule.",
+        "Explore all participating Primary Healthcare Centres across Okene LGA, including their wards, services, and opening hours.",
+      howToUse: "Open 'Find a Health Facility' to locate the closest clinic near your ward.",
+      target: '[data-tour="patient-action-centres"]',
+      route: routes.patientDashboard,
+      placement: "auto",
+    },
+    {
+      id: "patient-upcoming",
+      badge: "Next Visit",
+      title: "Track Your Next Confirmed Visit",
+      description:
+        "Check your next confirmed visit, clinic date, time, and live status (Confirmed, Checked In, Waiting, or With Doctor).",
+      howToUse: "Scroll here anytime to check your visit details or jump to reschedule.",
       target: '[data-tour="patient-upcoming-appointment"]',
+      route: routes.patientDashboard,
+      placement: "top",
+    },
+    {
+      id: "patient-reminders",
+      badge: "Reminders & Guides",
+      title: "Health Reminders & Clinic Education",
+      description:
+        "Stay on top of profile setup, malaria prevention, antenatal tips, and child immunisation guides in English and Ebira.",
+      howToUse: "Click any reminder card to open health guides or finish your ward & emergency contact setup.",
+      target: '[data-tour="patient-health-reminders"]',
+      route: routes.patientDashboard,
+      placement: "top",
+    },
+    {
+      id: "patient-help-section",
+      badge: "Support",
+      title: "Emergency Care & Support Line",
+      description:
+        "Quick step-by-step instructions, emergency guidance for Reference Hospital Okene, and our direct clinic support phone line.",
+      howToUse: "Tap 'Call Support' or 'Take a Guided Tour' here whenever you need help.",
+      target: '[data-tour="patient-help-section"]',
       route: routes.patientDashboard,
       placement: "top",
     },
@@ -89,11 +122,11 @@ const PATIENT_TOUR: RoleTourConfig = {
     },
     {
       id: "patient-help-restart",
-      badge: "Help & Settings",
-      title: "Help, Support & Restarting This Tour",
+      badge: "Help & Tutorials",
+      title: "Restart Tour or Open Feature Guides",
       description:
-        "You're all set! Whenever you need help, want to replay this walkthrough, or check individual feature guides, tap 'Take a Tour' right here in the header.",
-      howToUse: "You can also scroll to the Help section at the bottom of your dashboard for support phone numbers.",
+        "You're all set! Whenever you want to replay this walkthrough or jump to a single feature guide, tap 'Take a Tour' in the header.",
+      howToUse: "Click 'Take a Tour' anytime for instant step-by-step guidance.",
       target: '[data-tour="workspace-help-trigger"]',
       fallbackTarget: '[data-tour="mobile-menu-button"]',
       route: routes.patientDashboard,
@@ -107,8 +140,8 @@ const CLINICIAN_TOUR: RoleTourConfig = {
   roleTitle: "Medical Officer / Clinician",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's take a quick tour of your clinical workspace so you can manage assigned patients, record consultations, review lab results, and collaborate with your team.",
-  estimatedTime: "2 mins",
+    "Let's walk through every clinical, diagnostic, and reporting tool in your Medical Officer workspace so you can manage patients end-to-end.",
+  estimatedTime: "3 mins",
   steps: [
     {
       id: "clinician-welcome",
@@ -168,9 +201,64 @@ const CLINICIAN_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
+      id: "clinician-maternal",
+      badge: "Maternal Care",
+      title: "Maternal & Antenatal Care",
+      description:
+        "Review pregnancy visits, gestational risk alerts, postnatal care, and family planning records.",
+      howToUse: "Open 'Maternal & Antenatal Care' to manage obstetric and ANC cases.",
+      target: '[data-tour="dir-card-/maternal"]',
+      route: routes.doctorDashboard,
+      placement: "auto",
+    },
+    {
+      id: "clinician-child",
+      badge: "Paediatrics",
+      title: "Child Health & Immunisation",
+      description:
+        "Monitor child growth charts, routine immunisation schedules, and overdue vaccination follow-ups.",
+      howToUse: "Open 'Child Health & Immunisation' during paediatric consultations.",
+      target: '[data-tour="dir-card-/child-health"]',
+      route: routes.doctorDashboard,
+      placement: "auto",
+    },
+    {
+      id: "clinician-lab",
+      badge: "Diagnostics",
+      title: "Laboratory Investigations",
+      description:
+        "Order diagnostic tests, track sample progress, and review abnormal lab result alerts flagged by lab personnel.",
+      howToUse: "Open 'Laboratory Investigations' to request or review patient tests.",
+      target: '[data-tour="dir-card-/laboratory"]',
+      route: routes.doctorDashboard,
+      placement: "auto",
+    },
+    {
+      id: "clinician-referrals",
+      badge: "Referrals",
+      title: "Hospital Referrals",
+      description:
+        "Issue formal referral slips to Reference Hospital, Okene for specialist or emergency care and track outcomes.",
+      howToUse: "Open 'Hospital Referrals' whenever a case requires secondary-level escalation.",
+      target: '[data-tour="dir-card-/referrals"]',
+      route: routes.doctorDashboard,
+      placement: "auto",
+    },
+    {
+      id: "clinician-diseases",
+      badge: "Disease Care",
+      title: "Infectious & Chronic Care",
+      description:
+        "Track Malaria, Tuberculosis, Hypertension, and Diabetes longitudinal trends and follow-up adherence.",
+      howToUse: "Open 'Infectious & Chronic Care' to review chronic patient cohorts.",
+      target: '[data-tour="dir-card-/disease-management"]',
+      route: routes.doctorDashboard,
+      placement: "auto",
+    },
+    {
       id: "clinician-telehealth",
       badge: "Telehealth",
-      title: "Communicate with Patients Remotely",
+      title: "Telehealth & Remote Advice",
       description:
         "Respond to patient messages, listen to voice notes, and conduct remote follow-up video or audio consultations.",
       howToUse: "Open 'Telehealth & Remote Advice' or watch the live notification bar in the header.",
@@ -179,11 +267,22 @@ const CLINICIAN_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
+      id: "clinician-analytics",
+      badge: "Analytics",
+      title: "Analytics, Alerts & Reports",
+      description:
+        "Review clinic wait times, preventive health alerts, and facility performance summaries.",
+      howToUse: "Open 'Analytics, Alerts & Reports' to monitor clinical trends.",
+      target: '[data-tour="dir-card-/analytics"]',
+      route: routes.doctorDashboard,
+      placement: "auto",
+    },
+    {
       id: "clinician-consultations-page",
-      badge: "Consultations",
+      badge: "Live Workspace",
       title: "Consultations, Diagnoses & Prescriptions",
       description:
-        "We've opened the Consultations workspace! Record clinical notes, ICD/primary diagnoses, prescriptions, and lab requests in one place.",
+        "We've opened the Consultations workspace! Record clinical notes, diagnoses, prescriptions, and lab requests in one place.",
       howToUse: "Select a patient from the queue or search bar, enter vitals/notes, and submit the consultation.",
       target: '[data-tour="consultations-workspace"]',
       route: routes.consultations,
@@ -209,8 +308,8 @@ const NURSE_TOUR: RoleTourConfig = {
   roleTitle: "Nurse / Midwife",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's walk through your nursing and midwifery workspace—from triage vitals and patient queues to antenatal care and child immunisations.",
-  estimatedTime: "2 mins",
+    "Let's walk through every nursing and midwifery tool—from triage vitals and patient queues to antenatal care, child immunisations, lab orders, referrals, and telehealth.",
+  estimatedTime: "3 mins",
   steps: [
     {
       id: "nurse-welcome",
@@ -235,6 +334,17 @@ const NURSE_TOUR: RoleTourConfig = {
       placement: "bottom",
     },
     {
+      id: "nurse-patients",
+      badge: "Patients",
+      title: "Patient Registry & Walk-In Registration",
+      description:
+        "Search patients, verify QR Health Cards, and register walk-in mothers or children.",
+      howToUse: "Open 'Patient Registry & Records' to look up or register patients.",
+      target: '[data-tour="dir-card-/patients"]',
+      route: routes.nurseDashboard,
+      placement: "auto",
+    },
+    {
       id: "nurse-appointments",
       badge: "Triage & Queue",
       title: "Appointments & Priority Triage",
@@ -242,6 +352,17 @@ const NURSE_TOUR: RoleTourConfig = {
         "Manage clinic check-ins, record initial triage priority, and route patients to the medical officer.",
       howToUse: "Open 'Appointments & Waiting Queue' to triage arriving patients.",
       target: '[data-tour="dir-card-/appointments"]',
+      route: routes.nurseDashboard,
+      placement: "auto",
+    },
+    {
+      id: "nurse-consultations",
+      badge: "Vitals",
+      title: "Consultations & Triage Vitals",
+      description:
+        "Capture blood pressure, temperature, weight, pulse, and clinical triage notes.",
+      howToUse: "Open 'Consultations & Vitals' to record patient vital signs.",
+      target: '[data-tour="dir-card-/consultations"]',
       route: routes.nurseDashboard,
       placement: "auto",
     },
@@ -264,6 +385,39 @@ const NURSE_TOUR: RoleTourConfig = {
         "Record child growth measurements, administer routine vaccines, and flag overdue immunisation follow-ups.",
       howToUse: "Open 'Child Health & Immunisation' during paediatric and clinic days.",
       target: '[data-tour="dir-card-/child-health"]',
+      route: routes.nurseDashboard,
+      placement: "auto",
+    },
+    {
+      id: "nurse-lab",
+      badge: "Laboratory",
+      title: "Laboratory Investigations",
+      description:
+        "View ordered diagnostic tests and check completed lab results for your patients.",
+      howToUse: "Open 'Laboratory Investigations' to review results before doctor review.",
+      target: '[data-tour="dir-card-/laboratory"]',
+      route: routes.nurseDashboard,
+      placement: "auto",
+    },
+    {
+      id: "nurse-referrals",
+      badge: "Referrals",
+      title: "Hospital Referrals",
+      description:
+        "Coordinate urgent obstetric or paediatric referrals to Reference Hospital, Okene.",
+      howToUse: "Open 'Hospital Referrals' to log and track referral transfers.",
+      target: '[data-tour="dir-card-/referrals"]',
+      route: routes.nurseDashboard,
+      placement: "auto",
+    },
+    {
+      id: "nurse-telehealth",
+      badge: "Telehealth",
+      title: "Telehealth & Remote Advice",
+      description:
+        "Answer patient messages, review voice notes, and provide remote nursing or midwifery follow-up.",
+      howToUse: "Open 'Telehealth & Remote Advice' to respond to patient inquiries.",
+      target: '[data-tour="dir-card-/telehealth"]',
       route: routes.nurseDashboard,
       placement: "auto",
     },
@@ -298,8 +452,8 @@ const PHC_ADMIN_TOUR: RoleTourConfig = {
   roleTitle: "PHC Administrator",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's take a quick tour of your PHC Administration workspace so you can manage facility staff, monitor operations, oversee stock, and review reports.",
-  estimatedTime: "2 mins",
+    "Let's take a complete tour of your PHC Administration workspace—covering staff management, patient registry, queues, pharmacy approvals, lab, referrals, audit integrity, and reports.",
+  estimatedTime: "3 mins",
   steps: [
     {
       id: "phcadmin-welcome",
@@ -336,6 +490,28 @@ const PHC_ADMIN_TOUR: RoleTourConfig = {
       placement: "top",
     },
     {
+      id: "phcadmin-patients",
+      badge: "Patients",
+      title: "Patient Registry Oversight",
+      description:
+        "Review registered patients at your healthcare centre and verify demographic records.",
+      howToUse: "Open 'Patient Registry & Records' to inspect facility patient records.",
+      target: '[data-tour="dir-card-/patients"]',
+      route: routes.adminDashboard,
+      placement: "auto",
+    },
+    {
+      id: "phcadmin-appointments",
+      badge: "Clinic Flow",
+      title: "Appointments & Waiting Queue",
+      description:
+        "Monitor daily clinic bookings, check-ins, and patient wait times at your PHC.",
+      howToUse: "Open 'Appointments & Waiting Queue' to check clinic bottlenecks.",
+      target: '[data-tour="dir-card-/appointments"]',
+      route: routes.adminDashboard,
+      placement: "auto",
+    },
+    {
       id: "phcadmin-pharmacy",
       badge: "Inventory",
       title: "Pharmacy & Stock Approvals",
@@ -347,6 +523,28 @@ const PHC_ADMIN_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
+      id: "phcadmin-lab",
+      badge: "Laboratory",
+      title: "Laboratory Operations",
+      description:
+        "Monitor diagnostic test turnaround times and abnormal result escalations in your facility.",
+      howToUse: "Open 'Laboratory Investigations' to check lab throughput.",
+      target: '[data-tour="dir-card-/laboratory"]',
+      route: routes.adminDashboard,
+      placement: "auto",
+    },
+    {
+      id: "phcadmin-referrals",
+      badge: "Referrals",
+      title: "Hospital Referrals",
+      description:
+        "Track outbound referrals to Reference Hospital, Okene and review completion outcomes.",
+      howToUse: "Open 'Hospital Referrals' to audit transfer follow-ups.",
+      target: '[data-tour="dir-card-/referrals"]',
+      route: routes.adminDashboard,
+      placement: "auto",
+    },
+    {
       id: "phcadmin-analytics",
       badge: "Reports",
       title: "Analytics, Alerts & NHMIS Reports",
@@ -354,6 +552,17 @@ const PHC_ADMIN_TOUR: RoleTourConfig = {
         "Access facility analytics, clinic wait-time trends, preventive alerts, and exportable NHMIS reports.",
       howToUse: "Open 'Analytics, Alerts & Reports' for monthly and weekly summaries.",
       target: '[data-tour="dir-card-/analytics"]',
+      route: routes.adminDashboard,
+      placement: "auto",
+    },
+    {
+      id: "phcadmin-education",
+      badge: "Feedback",
+      title: "Health Education & Clinic Ratings",
+      description:
+        "Review patient feedback and service ratings alongside health education resources.",
+      howToUse: "Open 'Health Education & Feedback' to monitor patient satisfaction.",
+      target: '[data-tour="dir-card-/education"]',
       route: routes.adminDashboard,
       placement: "auto",
     },
@@ -388,8 +597,8 @@ const SYSTEM_ADMIN_TOUR: RoleTourConfig = {
   roleTitle: "System Administrator",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's walk through your System Administration workspace—covering LGA-wide staff accounts, healthcare centres, audit integrity, and system analytics.",
-  estimatedTime: "2 mins",
+    "Let's walk through your complete System Administration workspace—covering LGA-wide staff accounts, healthcare centres, clinical service oversight, audit integrity, and system analytics.",
+  estimatedTime: "3 mins",
   steps: [
     {
       id: "sysadmin-welcome",
@@ -424,6 +633,61 @@ const SYSTEM_ADMIN_TOUR: RoleTourConfig = {
       fallbackTarget: '[data-tour="staff-directory-grid"]',
       route: routes.superAdminDashboard,
       placement: "top",
+    },
+    {
+      id: "sysadmin-pharmacy",
+      badge: "Pharmacy",
+      title: "LGA Pharmacy & Stock Oversight",
+      description:
+        "Monitor medicine inventory, stockouts, and batch expiries across all Okene PHCs.",
+      howToUse: "Open 'Pharmacy & Medicine Stock' for facility-wide stock visibility.",
+      target: '[data-tour="dir-card-/pharmacy"]',
+      route: routes.superAdminDashboard,
+      placement: "auto",
+    },
+    {
+      id: "sysadmin-lab",
+      badge: "Laboratory",
+      title: "Laboratory & Diagnostic Oversight",
+      description:
+        "Inspect diagnostic testing volumes and abnormal finding alerts across facilities.",
+      howToUse: "Open 'Laboratory Investigations' to monitor lab operations.",
+      target: '[data-tour="dir-card-/laboratory"]',
+      route: routes.superAdminDashboard,
+      placement: "auto",
+    },
+    {
+      id: "sysadmin-child-disease",
+      badge: "Public Health",
+      title: "Child Immunisation & Disease Registers",
+      description:
+        "Track LGA-wide vaccination coverage, overdue follow-ups, and infectious/chronic disease trends.",
+      howToUse: "Open 'Child Health & Immunisation' or 'Infectious & Chronic Care' from the directory.",
+      target: '[data-tour="dir-card-/child-health"]',
+      route: routes.superAdminDashboard,
+      placement: "auto",
+    },
+    {
+      id: "sysadmin-community-telehealth",
+      badge: "Outreach & Telehealth",
+      title: "Community Outreach & Telehealth",
+      description:
+        "Review CHW household outreach coverage and remote telehealth consultations across Okene.",
+      howToUse: "Open 'Community Health & Outreach' or 'Telehealth & Remote Advice' to monitor activity.",
+      target: '[data-tour="dir-card-/community"]',
+      route: routes.superAdminDashboard,
+      placement: "auto",
+    },
+    {
+      id: "sysadmin-offline",
+      badge: "Device Sync",
+      title: "Offline Field Sync & Devices",
+      description:
+        "Manage registered clinic/field devices and monitor offline batch synchronisation.",
+      howToUse: "Open 'Offline Field Sync' to audit or revoke offline device access.",
+      target: '[data-tour="dir-card-/offline-sync"]',
+      route: routes.superAdminDashboard,
+      placement: "auto",
     },
     {
       id: "sysadmin-centres",
@@ -478,8 +742,8 @@ const CHW_TOUR: RoleTourConfig = {
   roleTitle: "Community Health Worker",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's take a quick tour of your Community Health workspace—designed for household registration, home visits, immunisation follow-ups, and offline field sync.",
-  estimatedTime: "2 mins",
+    "Let's take a complete tour of your Community Health workspace—designed for patient lookup, household registration, home visits, immunisation follow-ups, health education, analytics, and offline field sync.",
+  estimatedTime: "2–3 mins",
   steps: [
     {
       id: "chw-welcome",
@@ -504,6 +768,17 @@ const CHW_TOUR: RoleTourConfig = {
       placement: "bottom",
     },
     {
+      id: "chw-patients",
+      badge: "Patients",
+      title: "Patient Registry & Demographics",
+      description:
+        "Look up patients in your ward by name, phone, or QR Health Card to verify follow-up details.",
+      howToUse: "Open 'Patient Registry & Records' to check patient contact and ward info.",
+      target: '[data-tour="dir-card-/patients"]',
+      route: routes.chwDashboard,
+      placement: "auto",
+    },
+    {
       id: "chw-child",
       badge: "Immunisation",
       title: "Child Health & Defaulter Tracking",
@@ -511,6 +786,28 @@ const CHW_TOUR: RoleTourConfig = {
         "Identify children with overdue vaccinations and coordinate outreach catch-up visits.",
       howToUse: "Open 'Child Health & Immunisation' to view overdue schedules.",
       target: '[data-tour="dir-card-/child-health"]',
+      route: routes.chwDashboard,
+      placement: "auto",
+    },
+    {
+      id: "chw-education",
+      badge: "Education",
+      title: "Health Education & Community Guides",
+      description:
+        "Access English and Ebira health education materials to share during household visits.",
+      howToUse: "Open 'Health Education & Feedback' for maternal, malaria, and hygiene guides.",
+      target: '[data-tour="dir-card-/education"]',
+      route: routes.chwDashboard,
+      placement: "auto",
+    },
+    {
+      id: "chw-analytics",
+      badge: "Reports",
+      title: "Outreach Analytics & Alerts",
+      description:
+        "Review preventive alerts and outreach coverage trends in your assigned ward.",
+      howToUse: "Open 'Analytics, Alerts & Reports' to track monthly outreach targets.",
+      target: '[data-tour="dir-card-/analytics"]',
       route: routes.chwDashboard,
       placement: "auto",
     },
@@ -527,7 +824,7 @@ const CHW_TOUR: RoleTourConfig = {
     },
     {
       id: "chw-community-page",
-      badge: "Community Health",
+      badge: "Live Workspace",
       title: "Households, Home Visits & Screenings",
       description:
         "We've opened Community Health & Outreach! Register Okene households, log home visits, and schedule community screenings.",
@@ -556,7 +853,7 @@ const PHARMACIST_TOUR: RoleTourConfig = {
   roleTitle: "Pharmacist / Drug Dispenser",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's walk through your Pharmacy workspace so you can dispense prescriptions by earliest expiry, track medicine stock, and monitor low-stock alerts.",
+    "Let's walk through every feature in your Pharmacy workspace—dispensing prescriptions by earliest expiry, stock monitoring, patient verification, reports, and offline sync.",
   estimatedTime: "2 mins",
   steps: [
     {
@@ -593,8 +890,30 @@ const PHARMACIST_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
+      id: "pharm-analytics",
+      badge: "Reports",
+      title: "Dispensary Analytics & Stock Alerts",
+      description:
+        "Review medicine consumption trends, low-stock alerts, and facility reports.",
+      howToUse: "Open 'Analytics, Alerts & Reports' for stock forecasting.",
+      target: '[data-tour="dir-card-/analytics"]',
+      route: routes.pharmacistDashboard,
+      placement: "auto",
+    },
+    {
+      id: "pharm-offline",
+      badge: "Offline Sync",
+      title: "Offline Sync & Device Access",
+      description:
+        "Sync queued dispensary records if your facility experiences temporary network downtime.",
+      howToUse: "Open 'Offline Field Sync' to check sync status.",
+      target: '[data-tour="dir-card-/offline-sync"]',
+      route: routes.pharmacistDashboard,
+      placement: "auto",
+    },
+    {
       id: "pharm-workspace-page",
-      badge: "Dispensary",
+      badge: "Live Workspace",
       title: "Dispense & Manage Medicine Stock",
       description:
         "We've opened Pharmacy & Medicine Stock! Dispense active prescriptions using FEFO (earliest expiry first) and log new stock batches.",
@@ -623,7 +942,7 @@ const LAB_TOUR: RoleTourConfig = {
   roleTitle: "Laboratory Personnel",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's take a quick tour of your Laboratory workspace so you can process test requests, record diagnostic results, and flag abnormal findings for clinicians.",
+    "Let's take a complete tour of your Laboratory workspace—processing test requests, recording diagnostic results, flagging abnormal findings, patient verification, and offline sync.",
   estimatedTime: "2 mins",
   steps: [
     {
@@ -660,8 +979,30 @@ const LAB_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
+      id: "lab-offline",
+      badge: "Offline Sync",
+      title: "Offline Sync & Clinic Devices",
+      description:
+        "Keep diagnostic entries synced if your clinic experiences intermittent internet connectivity.",
+      howToUse: "Open 'Offline Field Sync' to verify pending syncs.",
+      target: '[data-tour="dir-card-/offline-sync"]',
+      route: routes.labDashboard,
+      placement: "auto",
+    },
+    {
+      id: "lab-education",
+      badge: "Guides",
+      title: "Health Education & Clinic Feedback",
+      description:
+        "Access patient education materials and clinic service feedback.",
+      howToUse: "Open 'Health Education & Feedback' from the directory anytime.",
+      target: '[data-tour="dir-card-/education"]',
+      route: routes.labDashboard,
+      placement: "auto",
+    },
+    {
       id: "lab-workspace-page",
-      badge: "Diagnostics",
+      badge: "Live Workspace",
       title: "Process Orders & Record Results",
       description:
         "We've opened Laboratory Investigations! Update sample statuses, enter test results, and flag abnormal values for immediate doctor attention.",
@@ -690,8 +1031,8 @@ const RECORDS_TOUR: RoleTourConfig = {
   roleTitle: "Medical Records Officer",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's walk through your Medical Records workspace—covering patient registration, QR Health Card issuance, waiting queue check-ins, and referrals.",
-  estimatedTime: "2 mins",
+    "Let's walk through every tool in your Medical Records workspace—patient registration, QR Health Card issuance, waiting queue check-ins, referrals, community records, reports, and offline sync.",
+  estimatedTime: "2–3 mins",
   steps: [
     {
       id: "records-welcome",
@@ -738,8 +1079,41 @@ const RECORDS_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
+      id: "records-community",
+      badge: "Community",
+      title: "Community Health & Outreach Records",
+      description:
+        "Coordinate household registrations logged by CHWs with facility patient records.",
+      howToUse: "Open 'Community Health & Outreach' to view community intake.",
+      target: '[data-tour="dir-card-/community"]',
+      route: routes.recordsDashboard,
+      placement: "auto",
+    },
+    {
+      id: "records-analytics",
+      badge: "Reports",
+      title: "Analytics, Alerts & Wait-Time Reports",
+      description:
+        "Review front-desk registration volumes and clinic wait-time performance.",
+      howToUse: "Open 'Analytics, Alerts & Reports' for daily and monthly summaries.",
+      target: '[data-tour="dir-card-/analytics"]',
+      route: routes.recordsDashboard,
+      placement: "auto",
+    },
+    {
+      id: "records-offline",
+      badge: "Offline Sync",
+      title: "Offline Field Sync",
+      description:
+        "Manage clinic device sync when network connectivity is unstable.",
+      howToUse: "Open 'Offline Field Sync' to verify synced patient registrations.",
+      target: '[data-tour="dir-card-/offline-sync"]',
+      route: routes.recordsDashboard,
+      placement: "auto",
+    },
+    {
       id: "records-patients-page",
-      badge: "Registry & QR Cards",
+      badge: "Live Workspace",
       title: "Register Patients & Issue QR Cards",
       description:
         "We've opened the Patient Registry! Search existing patients, scan QR cards, register walk-ins, and print new QR Health Cards.",
@@ -768,8 +1142,8 @@ const SUPERVISOR_TOUR: RoleTourConfig = {
   roleTitle: "LGA Health Supervisor",
   welcomeHeadline: "Welcome to Okene HealthConnect!",
   welcomeDescription:
-    "Let's take a quick tour of your LGA Supervision workspace so you can monitor healthcare performance, immunisation coverage, medicine availability, and service quality across Okene.",
-  estimatedTime: "2 mins",
+    "Let's take a complete tour of your LGA Supervision workspace—monitoring healthcare performance, medicine availability, lab services, referrals, immunisation coverage, disease trends, and NHMIS reports across Okene.",
+  estimatedTime: "3 mins",
   steps: [
     {
       id: "sup-welcome",
@@ -805,6 +1179,28 @@ const SUPERVISOR_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
+      id: "sup-lab",
+      badge: "Diagnostics",
+      title: "LGA Laboratory Services",
+      description:
+        "Monitor diagnostic testing capacity and abnormal result alerts across Okene facilities.",
+      howToUse: "Open 'Laboratory Investigations' to inspect lab performance.",
+      target: '[data-tour="dir-card-/laboratory"]',
+      route: routes.supervisorDashboard,
+      placement: "auto",
+    },
+    {
+      id: "sup-referrals",
+      badge: "Referrals",
+      title: "Hospital Referrals Oversight",
+      description:
+        "Track emergency and specialist referrals from PHCs to Reference Hospital, Okene.",
+      howToUse: "Open 'Hospital Referrals' to audit transfer outcomes.",
+      target: '[data-tour="dir-card-/referrals"]',
+      route: routes.supervisorDashboard,
+      placement: "auto",
+    },
+    {
       id: "sup-child",
       badge: "Immunisation",
       title: "Child Health & Immunisation Coverage",
@@ -816,8 +1212,41 @@ const SUPERVISOR_TOUR: RoleTourConfig = {
       placement: "auto",
     },
     {
+      id: "sup-diseases",
+      badge: "Disease Trends",
+      title: "Infectious & Chronic Disease Trends",
+      description:
+        "Monitor Malaria, TB, Hypertension, and Diabetes caseloads across Okene LGA.",
+      howToUse: "Open 'Infectious & Chronic Care' for epidemiological oversight.",
+      target: '[data-tour="dir-card-/disease-management"]',
+      route: routes.supervisorDashboard,
+      placement: "auto",
+    },
+    {
+      id: "sup-community-telehealth",
+      badge: "Outreach & Telehealth",
+      title: "Community Outreach & Telehealth Quality",
+      description:
+        "Inspect CHW household outreach and remote telehealth consultation quality.",
+      howToUse: "Open 'Community Health & Outreach' or 'Telehealth & Remote Advice' from the directory.",
+      target: '[data-tour="dir-card-/community"]',
+      route: routes.supervisorDashboard,
+      placement: "auto",
+    },
+    {
+      id: "sup-centres",
+      badge: "Facilities",
+      title: "Okene Healthcare Centres Directory",
+      description:
+        "View all participating Okene PHCs, their wards, operating hours, and service capabilities.",
+      howToUse: "Open 'Okene Healthcare Centres' to verify facility readiness.",
+      target: '[data-tour="dir-card-/centres"]',
+      route: routes.supervisorDashboard,
+      placement: "auto",
+    },
+    {
       id: "sup-analytics-page",
-      badge: "Reports & NHMIS",
+      badge: "Live Workspace",
       title: "Analytics, Alerts & NHMIS Exports",
       description:
         "We've opened Analytics & Reports! Compare clinic wait times, review preventive alerts, and export NHMIS summaries.",
