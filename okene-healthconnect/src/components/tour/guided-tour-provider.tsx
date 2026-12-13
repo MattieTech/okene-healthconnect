@@ -260,6 +260,11 @@ export function GuidedTourProvider({ profile }: { profile: UserProfileSummary })
         scrollTimer = window.setTimeout(() => {
           if (cancelled) return;
           setTargetRect(measureElement(el, padding));
+          window.setTimeout(() => {
+            if (!cancelled && isElementVisible(el)) {
+              setTargetRect(measureElement(el, padding));
+            }
+          }, 220);
         }, 360);
       } else {
         setTargetRect(measureElement(el, padding));

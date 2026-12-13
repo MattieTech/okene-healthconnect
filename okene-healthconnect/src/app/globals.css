@@ -5,15 +5,15 @@
  * Pink is the defining brand colour, balanced with white and warm neutrals.
  */
 :root {
-  --blush: #fce7ef;
-  --soft: #fff3f7;
-  --accent: #e83e78;
-  --berry: #a91f55;
-  --berry-dark: #8c1846;
-  --warm: #fffafc;
+  --blush: #fde6ef;
+  --soft: #fff5f9;
+  --accent: #f06299;
+  --berry: #d83b79;
+  --berry-dark: #be2b66;
+  --warm: #fffbfd;
   --ink: #292333;
-  --muted: #77717b;
-  --line: #f2dde6;
+  --muted: #6e6775;
+  --line: #f5dce6;
 }
 
 @theme inline {

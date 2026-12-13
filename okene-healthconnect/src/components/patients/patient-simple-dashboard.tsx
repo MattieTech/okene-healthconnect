@@ -6,11 +6,11 @@ import {
   CalendarPlus,
   Clock,
   FileHeart,
+  HeartPulse,
   HelpCircle,
   MapPin,
   MessageCircleHeart,
   Phone,
-  Sparkles,
   UserCog,
 } from "lucide-react";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/scroll-reveal";
@@ -311,7 +311,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
                 >
                   <div>
                     <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-ink">
-                      <Sparkles className="size-4 text-accent" aria-hidden="true" />
+                      <HeartPulse className="size-4 text-berry" aria-hidden="true" />
                       {rem.title}
                     </p>
                     <p className="mt-1.5 text-sm leading-relaxed text-muted">{rem.body}</p>

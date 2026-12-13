@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, Globe, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, Globe, HeartPulse, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { routes, siteImages } from "@/config/site";
 import { cn } from "@/lib/utils";
@@ -81,7 +81,7 @@ export function AuthShell({
             {panelVariant === "staff" ? (
               <ShieldCheck className="size-3.5 text-blush" aria-hidden="true" />
             ) : (
-              <Sparkles className="size-3.5 text-blush" aria-hidden="true" />
+              <HeartPulse className="size-3.5 text-blush" aria-hidden="true" />
             )}
             Kogi State PHC Digital Network
           </div>

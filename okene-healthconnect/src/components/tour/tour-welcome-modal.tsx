@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Compass, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Compass, ShieldCheck, X } from "lucide-react";
 import type { RoleTourConfig } from "@/lib/tour/types";
 
 type TourWelcomeModalProps = {
@@ -45,31 +45,31 @@ export function TourWelcomeModal({
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
             className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-line bg-white shadow-lift"
           >
-            {/* Top Okene gradient accent header */}
-            <div className="relative bg-gradient-to-br from-berry via-berry-dark to-[#6d1035] px-6 pt-7 pb-6 text-white sm:px-8">
+            {/* Top Okene light-pink header */}
+            <div className="relative border-b border-line bg-gradient-to-br from-soft via-blush to-[#fbd2e3] px-6 pt-7 pb-6 text-ink sm:px-8">
               <button
                 type="button"
                 onClick={onSkip}
                 aria-label="Skip welcome tour"
-                className="absolute top-4 right-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white/90 transition-colors hover:bg-white/25"
+                className="absolute top-4 right-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/80 text-muted transition-colors hover:bg-white hover:text-berry"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
 
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white backdrop-blur-xs">
+              <div className="inline-flex items-center gap-2 rounded-full border border-berry/15 bg-white/90 px-3 py-1 text-xs font-bold text-berry shadow-xs">
                 <ShieldCheck className="size-3.5" aria-hidden="true" />
                 <span>{tourConfig.roleTitle}</span>
               </div>
 
               <div className="mt-4 flex items-center gap-3.5">
-                <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
+                <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white text-berry shadow-soft ring-1 ring-berry/15">
                   <Compass className="size-6" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 id="tour-welcome-title" className="text-xl font-extrabold tracking-tight sm:text-2xl">
+                  <h2 id="tour-welcome-title" className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
                     {greeting}
                   </h2>
-                  <p className="mt-0.5 text-xs font-medium text-white/85">
+                  <p className="mt-0.5 text-xs font-semibold text-berry">
                     {tourConfig.steps.length} guided steps · {tourConfig.estimatedTime}
                   </p>
                 </div>
@@ -84,7 +84,7 @@ export function TourWelcomeModal({
 
               <div className="mt-4 rounded-2xl border border-line bg-warm p-4">
                 <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-berry">
-                  <Sparkles className="size-3.5 text-accent" aria-hidden="true" />
+                  <CheckCircle2 className="size-3.5 text-berry" aria-hidden="true" />
                   What you&apos;ll learn in this walkthrough
                 </p>
                 <ul className="mt-2.5 grid grid-cols-1 gap-1.5 text-xs text-muted sm:grid-cols-2">

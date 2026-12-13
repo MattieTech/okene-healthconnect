@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, CheckCircle2, Compass, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Compass, Lightbulb, Loader2, X } from "lucide-react";
 import type { TourStep } from "@/lib/tour/types";
 
 export type HighlightRect = {
@@ -306,7 +306,7 @@ export function TourSpotlightOverlay({
               <button
                 type="button"
                 onClick={onSkip}
-                aria-label="Skip tour"
+                aria-label="Close tour"
                 className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-soft hover:text-berry"
               >
                 <X className="size-4" aria-hidden="true" />
@@ -332,7 +332,7 @@ export function TourSpotlightOverlay({
                   {step.howToUse && (
                     <div className="mt-3 rounded-2xl border border-berry/15 bg-soft/80 px-3.5 py-2.5">
                       <p className="flex items-start gap-2 text-xs leading-relaxed text-ink">
-                        <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                        <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-berry" aria-hidden="true" />
                         <span>
                           <strong className="font-bold text-berry">How to use: </strong>
                           {step.howToUse}
