@@ -24,9 +24,10 @@ from .services import compute_predictive_stock_report, dispense_prescription_ite
 
 
 def _resolve_facility(user: User) -> Facility:
-    if user.facility:
-        return user.facility
-    return Facility.objects.filter(is_active=True, is_referral_destination=False).first()
+    fac = user.resolve_operating_facility()
+    if not fac:
+        raise PermissionDenied("No healthcare facility is currently assigned to your account.")
+    return fac
 
 
 class DrugListCreateView(generics.ListCreateAPIView):
@@ -73,8 +74,9 @@ class InventoryBatchListAndReceiveView(APIView):
     def get(self, request):
         user: User = request.user
         qs = InventoryBatch.objects.select_related("drug", "supplier", "facility").all()
-        if user.facility_id and user.role not in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR):
-            qs = qs.filter(facility_id=user.facility_id)
+        auth_fac_ids = user.get_authorized_facility_ids()
+        if auth_fac_ids is not None:
+            qs = qs.filter(facility_id__in=auth_fac_ids)
         return Response({"results": InventoryBatchReadSerializer(qs[:100], many=True).data})
 
     def post(self, request):

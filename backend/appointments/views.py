@@ -59,7 +59,7 @@ def _assert_can_manage_or_owns_appointment(user: User, apt: Appointment) -> None
     if not user.has_role_permission("appointments:manage"):
         raise PermissionDenied("Your role is not authorised to modify appointments or queues.")
 
-    if user.facility_id and user.role != UserRole.SYSTEM_ADMIN and apt.facility_id != user.facility_id:
+    if not user.can_access_facility(apt.facility_id):
         raise PermissionDenied("Facility access boundary: this appointment belongs to another Okene PHC.")
 
 
@@ -104,16 +104,27 @@ class AppointmentListAndBookView(APIView):
         service_id = request.query_params.get("service", "").strip()
         q = request.query_params.get("q", "").strip()
 
-        facility = user.facility
         req_fac_id = request.query_params.get("facility", "").strip()
-        if user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR) and req_fac_id:
-            facility = Facility.objects.filter(pk=req_fac_id).first()
-        elif not facility:
-            facility = Facility.objects.filter(is_active=True, is_referral_destination=False).first()
+        try:
+            facility = user.resolve_operating_facility(req_fac_id or None)
+        except Exception:
+            raise PermissionDenied("You are not assigned to this healthcare facility.")
 
-        qs = Appointment.objects.select_related("patient", "facility", "service", "assigned_clinician")
-        if facility:
-            qs = qs.filter(facility=facility)
+        if not facility:
+            return Response(
+                {
+                    "date": (target_date or today).isoformat(),
+                    "facility": None,
+                    "stats": None,
+                    "count": 0,
+                    "results": [],
+                    "detail": "No healthcare facility is currently assigned to your account.",
+                }
+            )
+
+        qs = Appointment.objects.select_related("patient", "facility", "service", "assigned_clinician").filter(
+            facility=facility
+        )
         if target_date and request.query_params.get("all_dates") != "1":
             qs = qs.filter(scheduled_date=target_date)
         if status_filter:
@@ -179,7 +190,10 @@ class AppointmentListAndBookView(APIView):
                 if v.get("facility_id")
                 else patient.primary_facility
             )
-            booking_channel = "patient_portal"
+            if not facility:
+                raise ValidationError({"facility_id": "Please select a healthcare facility for your appointment."})
+            req_channel = v.get("booking_channel")
+            booking_channel = req_channel if req_channel in ("patient_portal", "patient_voice") else "patient_portal"
             priority_tier = "vulnerable" if patient.is_vulnerable_priority else "scheduled"
             immediate_checkin = False
         else:
@@ -188,11 +202,15 @@ class AppointmentListAndBookView(APIView):
             if not v.get("patient_id"):
                 raise ValidationError({"patient_id": "Select a registered patient to book an appointment."})
             patient = Patient.objects.select_related("primary_facility").get(pk=v["patient_id"])
-            facility = (
-                user.facility
-                or (Facility.objects.get(pk=v["facility_id"]) if v.get("facility_id") else None)
-                or patient.primary_facility
-            )
+            req_fac_id = v.get("facility_id")
+            if req_fac_id:
+                if not user.can_access_facility(req_fac_id):
+                    raise PermissionDenied("You are not assigned to the selected healthcare facility.")
+                facility = Facility.objects.get(pk=req_fac_id)
+            else:
+                facility = user.resolve_operating_facility()
+            if not facility:
+                raise ValidationError({"facility_id": "No healthcare facility is assigned to your account."})
             booking_channel = v.get("booking_channel", "staff_assisted")
             priority_tier = v.get("priority_tier", "scheduled")
             # Only clinicians and nurses can directly assign `emergency` triage priority on booking
@@ -302,12 +320,16 @@ class PublicAndStaffQueueBoardView(APIView):
         fac_id = request.query_params.get("facility", "").strip()
 
         facility = None
-        if fac_id:
-            facility = Facility.objects.filter(pk=fac_id, is_active=True).first()
-        elif request.user and request.user.is_authenticated and getattr(request.user, "facility_id", None):
-            facility = request.user.facility
-        if not facility:
-            facility = Facility.objects.filter(is_active=True, is_referral_destination=False).order_by("name").first()
+        if mode == "public_display" or not (request.user and request.user.is_authenticated):
+            if fac_id:
+                facility = Facility.objects.filter(pk=fac_id, is_active=True).first()
+            if not facility:
+                facility = Facility.objects.filter(is_active=True, is_referral_destination=False).order_by("name").first()
+        else:
+            try:
+                facility = request.user.resolve_operating_facility(fac_id or None)
+            except Exception:
+                raise PermissionDenied("You are not assigned to this healthcare facility.")
         if not facility:
             return Response({"facility": None, "now_serving": [], "waiting_queue": [], "stats": None})
 

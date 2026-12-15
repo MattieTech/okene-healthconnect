@@ -5,7 +5,9 @@
  */
 
 export const siteConfig = {
-  name: "Okene HealthConnect",
+  name: "Okeni Health Connect",
+  shortName: "OHN",
+  projectLabel: "STUDENT PROJECT",
   tagline: "Better Healthcare, Closer to You.",
   description:
     "An integrated digital platform connecting patients, mothers and healthcare professionals across Primary Healthcare Centres in Okene LGA, Kogi State.",
@@ -13,6 +15,7 @@ export const siteConfig = {
   contact: {
     email: "phc-support@okenehealthconnect.ng",
     phone: "+234 803 000 1100",
+    emergencyPhone: "112",
   },
 } as const;
 

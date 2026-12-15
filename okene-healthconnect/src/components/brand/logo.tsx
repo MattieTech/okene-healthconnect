@@ -22,18 +22,35 @@ export function Logo({ className, inverse = false }: { className?: string; inver
   return (
     <Link
       href="/"
-      aria-label="Okene HealthConnect — home"
+      aria-label="Okeni Health Connect (OHN) — Student Project"
       className={cn("inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent", className)}
     >
-      <LogoMark inverse={inverse} className="size-8 sm:size-9" />
-      <span
-        className={cn(
-          "flex flex-col text-[0.9375rem] leading-[1.1] font-bold tracking-tight sm:flex-row sm:gap-1 sm:text-[1.0625rem] sm:leading-none",
-          inverse ? "text-white" : "text-ink",
-        )}
-      >
-        <span>Okene</span>
-        <span className={inverse ? "text-blush" : "text-berry"}>HealthConnect</span>
+      <LogoMark inverse={inverse} className="size-8 shrink-0 sm:size-9" />
+      <span className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
+        <span
+          className={cn(
+            "text-base leading-none font-extrabold tracking-tight sm:text-lg",
+            inverse ? "text-white" : "text-ink",
+          )}
+        >
+          OHN
+        </span>
+        <span
+          aria-hidden="true"
+          className={cn("hidden text-xs font-medium sm:inline", inverse ? "text-white/50" : "text-muted/60")}
+        >
+          |
+        </span>
+        <span
+          className={cn(
+            "mt-0.5 inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[9px] leading-none font-bold tracking-wider uppercase sm:mt-0 sm:text-[10px]",
+            inverse
+              ? "bg-white/15 text-blush"
+              : "border border-berry/20 bg-soft text-berry",
+          )}
+        >
+          STUDENT PROJECT
+        </span>
       </span>
     </Link>
   );

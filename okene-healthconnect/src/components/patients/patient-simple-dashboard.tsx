@@ -1,16 +1,23 @@
 import Link from "next/link";
 import {
+  Activity,
+  AlertTriangle,
   ArrowRight,
   Bell,
   CalendarCheck,
   CalendarPlus,
   Clock,
+  Droplets,
   FileHeart,
   HeartPulse,
   HelpCircle,
   MapPin,
   MessageCircleHeart,
+  Mic,
   Phone,
+  PhoneCall,
+  Scale,
+  Thermometer,
   UserCog,
 } from "lucide-react";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/scroll-reveal";
@@ -19,11 +26,13 @@ import { WorkspaceHeader } from "@/components/workspace/workspace-header";
 import { routes, siteConfig } from "@/config/site";
 import type { AppointmentItem } from "@/lib/appointments/types";
 import type { UserProfileSummary, WorkspaceOverviewData } from "@/lib/auth/server";
+import type { PatientEhrRecord } from "@/lib/patients/types";
 
 type PatientSimpleDashboardProps = {
   profile: UserProfileSummary;
   overview: WorkspaceOverviewData | null;
   appointments: AppointmentItem[];
+  patientRecord?: PatientEhrRecord | null;
 };
 
 function formatFriendlyDate(isoDate: string): string {
@@ -54,18 +63,73 @@ function formatFriendlyStatus(status: string): { label: string; badgeClass: stri
   }
 }
 
-export function PatientSimpleDashboard({ profile, overview, appointments }: PatientSimpleDashboardProps) {
+export function PatientSimpleDashboard({
+  profile,
+  overview,
+  appointments,
+  patientRecord = null,
+}: PatientSimpleDashboardProps) {
   const firstName = profile.firstName?.trim() || "Friend";
 
   const activeUpcoming = [...appointments]
     .filter((a) => ["scheduled", "checked_in", "triaged", "in_consultation"].includes(a.status))
     .sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))[0];
 
+  // Genuine recorded vitals & alerts from the patient's EHR (never fabricated)
+  const latestVisit = patientRecord?.clinical_summary?.visits?.[0] ?? null;
+  const latestVitals = latestVisit?.vital_signs?.[0] ?? null;
+  const activeAlerts = (patientRecord?.clinical_summary?.preventive_alerts ?? []).filter(
+    (a) => a.status !== "resolved" && a.status !== "dismissed",
+  );
+
+  const primaryFacility = patientRecord?.primary_facility ?? null;
+  const healthCentrePhone = primaryFacility?.phone?.trim() || siteConfig.contact.phone;
+  const emergencyPhone = siteConfig.contact.emergencyPhone;
+
+  const vitalCards = latestVitals
+    ? [
+        {
+          label: "Blood Pressure",
+          value:
+            latestVitals.systolic_bp != null && latestVitals.diastolic_bp != null
+              ? `${latestVitals.systolic_bp}/${latestVitals.diastolic_bp} mmHg`
+              : null,
+          icon: Activity,
+          iconClass: "text-emerald-600",
+        },
+        {
+          label: "Heart Rate",
+          value: latestVitals.pulse_bpm != null ? `${latestVitals.pulse_bpm} bpm` : null,
+          icon: HeartPulse,
+          iconClass: "text-rose-600",
+        },
+        {
+          label: "Body Temperature",
+          value: latestVitals.temperature_c != null ? `${latestVitals.temperature_c} °C` : null,
+          icon: Thermometer,
+          iconClass: "text-sky-600",
+        },
+        {
+          label: "Weight",
+          value: latestVitals.weight_kg != null ? `${latestVitals.weight_kg} kg` : null,
+          icon: Scale,
+          iconClass: "text-purple-600",
+        },
+        {
+          label: "Blood Sugar",
+          value:
+            latestVitals.blood_glucose_mmol != null ? `${latestVitals.blood_glucose_mmol} mmol/L` : null,
+          icon: Droplets,
+          iconClass: "text-amber-600",
+        },
+      ]
+    : [];
+
   const mainActions = [
     {
       tourId: "patient-action-book",
-      title: "Book an Appointment",
-      description: "Pick a health centre, date, and time for your check-up.",
+      title: "Book Appointment",
+      description: "Speak with your voice or fill a short form to book a clinic visit.",
       href: routes.patientAppointments,
       icon: CalendarPlus,
       accent: "bg-berry text-white",
@@ -73,156 +137,197 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
     {
       tourId: "patient-action-appointments",
       title: "My Appointments",
-      description: "See your booked visits, change a date, or check your queue number.",
+      description: "Check your upcoming visit date, status, or change a booking.",
       href: `${routes.patientAppointments}#my-appointments`,
       icon: CalendarCheck,
       accent: "bg-blush text-berry",
     },
     {
       tourId: "patient-action-telehealth",
-      title: "Talk to a Healthcare Provider",
-      description: "Send a message, voice note, or start a call with a nurse or doctor.",
+      title: "Talk to a Nurse or Doctor",
+      description: "Send a message, voice note, or call a healthcare worker.",
       href: routes.telehealth,
       icon: MessageCircleHeart,
       accent: "bg-blush text-berry",
     },
     {
       tourId: "patient-action-records",
-      title: "My Health Records",
-      description: "Open your health summary, child records, and QR Health Card.",
+      title: "My Health Records & QR Card",
+      description: "View your past visits, medicines, and Digital Patient Card.",
       href: routes.patientRecords,
       icon: FileHeart,
       accent: "bg-blush text-berry",
     },
-    {
-      tourId: "patient-action-centres",
-      title: "Find a Health Facility",
-      description: "See Primary Healthcare Centres open near you in Okene LGA.",
-      href: routes.centres,
-      icon: MapPin,
-      accent: "bg-blush text-berry",
-    },
-    {
-      tourId: "patient-action-help",
-      title: "Get Help",
-      description: "Read simple step-by-step instructions or call our support line.",
-      href: "#patient-help",
-      icon: HelpCircle,
-      accent: "bg-soft text-berry",
-    },
   ];
-
-  const reminders: { title: string; body: string; href: string; cta: string }[] = [];
-  if (activeUpcoming) {
-    reminders.push({
-      title: "Upcoming Clinic Visit",
-      body: `You have a ${activeUpcoming.service_name} visit at ${activeUpcoming.facility_name} on ${formatFriendlyDate(activeUpcoming.scheduled_date)}. Please arrive 15 minutes early with your QR card.`,
-      href: routes.patientAppointments,
-      cta: "View Visit Details",
-    });
-  }
-  if (!profile.onboardingCompleted) {
-    reminders.push({
-      title: "Finish Your Profile",
-      body: "Add your ward and emergency contact person so your health centre can reach you quickly if needed.",
-      href: routes.patientOnboarding,
-      cta: "Complete Profile",
-    });
-  }
-  reminders.push({
-    title: "Health Tips for You & Your Family",
-    body: "Read simple guides on malaria prevention, antenatal care, and child immunisation in English and Ebira.",
-    href: routes.education,
-    cta: "Read Health Guides",
-  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-warm">
       <WorkspaceHeader profile={profile} activeNav="dashboard" />
 
-      <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 sm:px-8 sm:py-8">
-        {/* 1. Welcome Section */}
+      <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-5 sm:px-8 sm:py-7">
+        {/* 1. Patient Greeting & Basic Information */}
         <Reveal>
           <section
             data-tour="patient-welcome-card"
-            className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-8"
+            className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
                   Hello, {firstName}
                 </h1>
-                <p className="mt-2 text-base text-muted sm:text-lg">
-                  Welcome to Okene HealthConnect. How can we help you today?
+                <p className="mt-1.5 text-base text-muted sm:text-lg">
+                  Welcome to {siteConfig.name} ({siteConfig.shortName}). How can we help you today?
                 </p>
-                {overview?.patient_card?.patient_number && (
-                  <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-soft px-3.5 py-1.5 text-xs font-bold text-berry sm:text-sm">
-                    Your Health ID: <span className="font-mono">{overview.patient_card.patient_number}</span>
-                  </p>
-                )}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {(overview?.patient_card?.patient_number || patientRecord?.patient_number) && (
+                    <span className="inline-flex items-center gap-2 rounded-full bg-soft px-3.5 py-1.5 text-xs font-bold text-berry sm:text-sm">
+                      Health ID:{" "}
+                      <span className="font-mono">
+                        {overview?.patient_card?.patient_number || patientRecord?.patient_number}
+                      </span>
+                    </span>
+                  )}
+                  {primaryFacility?.name && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-warm px-3.5 py-1.5 text-xs font-semibold text-ink sm:text-sm">
+                      <MapPin className="size-3.5 text-berry" aria-hidden="true" />
+                      {primaryFacility.name}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {!profile.onboardingCompleted && (
+              <div className="flex flex-wrap gap-2.5">
+                {!profile.onboardingCompleted && (
+                  <Link
+                    href={routes.patientOnboarding}
+                    className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-3 text-sm font-bold text-white shadow-soft transition-colors hover:bg-berry"
+                  >
+                    <UserCog className="size-5" aria-hidden="true" />
+                    <span>Finish Profile</span>
+                  </Link>
+                )}
                 <Link
-                  href={routes.patientOnboarding}
-                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-3 text-sm font-bold text-white shadow-soft transition-colors hover:bg-berry"
+                  href={`${routes.patientAppointments}?mode=voice`}
+                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-berry px-5 py-3 text-sm font-bold text-white shadow-soft transition-colors hover:bg-berry-dark"
                 >
-                  <UserCog className="size-5" aria-hidden="true" />
-                  <span>Complete Profile Setup</span>
+                  <Mic className="size-5" aria-hidden="true" />
+                  <span>Book by Voice</span>
                 </Link>
-              )}
+              </div>
             </div>
           </section>
         </Reveal>
 
-        {/* 2. Main Action Cards */}
-        <section aria-labelledby="main-actions-heading" className="space-y-3">
-          <h2 id="main-actions-heading" className="px-1 text-lg font-extrabold text-ink sm:text-xl">
-            What would you like to do?
-          </h2>
-
-          <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" stagger={0.05}>
-            {mainActions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <StaggerItem key={action.title}>
-                  <Link
-                    href={action.href}
-                    data-tour={action.tourId}
-                    className="group flex h-full flex-col justify-between rounded-3xl border border-line bg-white p-5 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-lift active:scale-[0.99] sm:p-6"
-                  >
-                    <div>
-                      <span
-                        className={`inline-flex size-14 items-center justify-center rounded-2xl ${action.accent}`}
-                      >
-                        <Icon className="size-7" aria-hidden="true" />
-                      </span>
-                      <h3 className="mt-4 text-lg font-extrabold text-ink group-hover:text-berry">
-                        {action.title}
-                      </h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-muted">{action.description}</p>
-                    </div>
-
-                    <div className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-berry">
-                      <span>Open</span>
-                      <ArrowRight
-                        className="size-4 transition-transform duration-200 group-hover:translate-x-1"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </Link>
-                </StaggerItem>
-              );
-            })}
-          </StaggerGroup>
+        {/* Compact Horizontal Quick-Action Strip (Emergency, Health Centre, Help) */}
+        <section aria-label="Quick emergency and support actions">
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+            <a
+              href={`tel:${emergencyPhone}`}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white shadow-xs transition-colors hover:bg-rose-700"
+            >
+              <PhoneCall className="size-4 shrink-0" aria-hidden="true" />
+              <span>Emergency Call ({emergencyPhone})</span>
+            </a>
+            <a
+              href={`tel:${healthCentrePhone.replace(/\s+/g, "")}`}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-bold text-ink shadow-xs transition-colors hover:border-berry/40 hover:text-berry"
+            >
+              <Phone className="size-4 shrink-0 text-berry" aria-hidden="true" />
+              <span>Call Health Centre</span>
+            </a>
+            <a
+              href="#patient-help"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-bold text-ink shadow-xs transition-colors hover:border-berry/40 hover:text-berry"
+            >
+              <HelpCircle className="size-4 shrink-0 text-berry" aria-hidden="true" />
+              <span>Help &amp; Support</span>
+            </a>
+          </div>
         </section>
 
-        {/* 3. Upcoming Appointment */}
+        {/* 2. Important Health Alerts & Recorded Vital Signs */}
+        {activeAlerts.length > 0 && (
+          <section aria-labelledby="health-alerts-heading" className="space-y-2.5">
+            <h2 id="health-alerts-heading" className="sr-only">
+              Important Health Alerts
+            </h2>
+            {activeAlerts.map((alert) => (
+              <div
+                key={alert.id}
+                role="alert"
+                className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+              >
+                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-extrabold sm:text-base">{alert.title}</p>
+                  <p className="mt-0.5 text-sm text-amber-900">{alert.recommended_action}</p>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        <Reveal delay={0.03}>
+          <section
+            aria-labelledby="patient-vitals-heading"
+            className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <HeartPulse className="size-6 text-berry" aria-hidden="true" />
+                <div>
+                  <h2 id="patient-vitals-heading" className="text-lg font-extrabold text-ink sm:text-xl">
+                    Your Vital Signs
+                  </h2>
+                  {latestVisit && (
+                    <p className="text-xs text-muted sm:text-sm">
+                      Last checked on {formatFriendlyDate(latestVisit.consultation_started_at.slice(0, 10))} at{" "}
+                      {latestVisit.facility_name}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <Link
+                href={routes.patientRecords}
+                className="text-sm font-bold text-berry hover:underline"
+              >
+                Full Health Record →
+              </Link>
+            </div>
+
+            {latestVitals ? (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {vitalCards.map((v) => {
+                  const Icon = v.icon;
+                  return (
+                    <div
+                      key={v.label}
+                      className="rounded-2xl border border-line bg-warm p-3.5 sm:p-4"
+                    >
+                      <Icon className={`size-5 ${v.iconClass}`} aria-hidden="true" />
+                      <p className="mt-2 text-base font-extrabold text-ink sm:text-lg">
+                        {v.value ?? <span className="text-sm font-medium text-muted">Not recorded</span>}
+                      </p>
+                      <p className="mt-0.5 text-xs font-medium text-muted">{v.label}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-line bg-warm p-4 text-sm text-muted">
+                No vital signs recorded yet. Your blood pressure, temperature, heart rate, and weight will appear here after your clinic visit.
+              </div>
+            )}
+          </section>
+        </Reveal>
+
+        {/* 3. Appointment Status & Upcoming Appointments */}
         <Reveal delay={0.05}>
           <section
             data-tour="patient-upcoming-appointment"
             aria-labelledby="upcoming-apt-heading"
-            className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7"
+            className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -233,7 +338,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
               </div>
               {activeUpcoming && (
                 <span
-                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${
+                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold sm:text-sm ${
                     formatFriendlyStatus(activeUpcoming.status).badgeClass
                   }`}
                 >
@@ -243,7 +348,7 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
             </div>
 
             {activeUpcoming ? (
-              <div className="mt-4 flex flex-col justify-between gap-5 rounded-2xl border border-line bg-warm p-5 sm:flex-row sm:items-center">
+              <div className="mt-4 flex flex-col justify-between gap-4 rounded-2xl border border-line bg-warm p-5 sm:flex-row sm:items-center">
                 <div className="space-y-2">
                   <p className="text-base font-extrabold text-ink sm:text-lg">{activeUpcoming.service_name}</p>
                   <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
@@ -273,9 +378,9 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
             ) : (
               <div className="mt-4 flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-warm p-5 sm:flex-row sm:items-center">
                 <div>
-                  <p className="text-base font-bold text-ink">You have no upcoming appointment right now.</p>
+                  <p className="text-base font-bold text-ink">No appointments yet.</p>
                   <p className="mt-1 text-sm text-muted">
-                    Need to see a doctor, nurse, or midwife? Book a visit in a few easy taps.
+                    Need to see a doctor, nurse, or midwife? Book by voice or fill a short form.
                   </p>
                 </div>
                 <Link
@@ -283,101 +388,129 @@ export function PatientSimpleDashboard({ profile, overview, appointments }: Pati
                   className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-berry px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-berry-dark"
                 >
                   <CalendarPlus className="size-5" aria-hidden="true" />
-                  <span>Book an Appointment</span>
+                  <span>Book Appointment</span>
                 </Link>
               </div>
             )}
           </section>
         </Reveal>
 
-        {/* 4. Health Reminders */}
+        {/* 4. Quick Access to Main Patient Actions */}
+        <section aria-labelledby="main-actions-heading" className="space-y-3">
+          <h2 id="main-actions-heading" className="px-1 text-lg font-extrabold text-ink sm:text-xl">
+            Quick Actions
+          </h2>
+
+          <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2" stagger={0.05}>
+            {mainActions.map((action) => {
+              const Icon = action.icon;
+              return (
+                <StaggerItem key={action.title}>
+                  <Link
+                    href={action.href}
+                    data-tour={action.tourId}
+                    className="group flex h-full items-center gap-4 rounded-3xl border border-line bg-white p-5 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-lift active:scale-[0.99]"
+                  >
+                    <span
+                      className={`inline-flex size-14 shrink-0 items-center justify-center rounded-2xl ${action.accent}`}
+                    >
+                      <Icon className="size-7" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-extrabold text-ink group-hover:text-berry sm:text-lg">
+                        {action.title}
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-muted">{action.description}</p>
+                    </div>
+                    <ArrowRight
+                      className="size-5 shrink-0 text-berry transition-transform duration-200 group-hover:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </StaggerItem>
+              );
+            })}
+          </StaggerGroup>
+        </section>
+
+        {/* 5. Health Centre Contact & Additional Resources */}
         <Reveal delay={0.08}>
           <section
-            data-tour="patient-health-reminders"
-            aria-labelledby="reminders-heading"
-            className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7"
+            aria-labelledby="centre-contact-heading"
+            className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
           >
-            <div className="flex items-center gap-2.5">
-              <Bell className="size-6 text-berry" aria-hidden="true" />
-              <h2 id="reminders-heading" className="text-lg font-extrabold text-ink sm:text-xl">
-                Health Reminders
-              </h2>
-            </div>
-
-            <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
-              {reminders.map((rem) => (
-                <div
-                  key={rem.title}
-                  className="flex flex-col justify-between rounded-2xl border border-line bg-warm p-4 sm:p-5"
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 id="centre-contact-heading" className="text-lg font-extrabold text-ink sm:text-xl">
+                  Your Health Centre Contact
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  {primaryFacility
+                    ? `${primaryFacility.name} (${primaryFacility.ward} Ward) · Phone: ${healthCentrePhone}`
+                    : `Okene LGA Primary Healthcare Support · Phone: ${healthCentrePhone}`}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <a
+                  href={`tel:${healthCentrePhone.replace(/\s+/g, "")}`}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-soft px-4 py-2.5 text-sm font-bold text-berry hover:bg-blush"
                 >
-                  <div>
-                    <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-ink">
-                      <HeartPulse className="size-4 text-berry" aria-hidden="true" />
-                      {rem.title}
-                    </p>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted">{rem.body}</p>
-                  </div>
-                  <Link
-                    href={rem.href}
-                    className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-berry hover:underline"
-                  >
-                    <span>{rem.cta}</span>
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
-                </div>
-              ))}
+                  <Phone className="size-4" aria-hidden="true" />
+                  <span>Call {healthCentrePhone}</span>
+                </a>
+                <Link
+                  href={routes.centres}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-warm px-4 py-2.5 text-sm font-bold text-ink hover:border-berry/35"
+                >
+                  <MapPin className="size-4 text-berry" aria-hidden="true" />
+                  <span>All Okene Clinics</span>
+                </Link>
+              </div>
             </div>
           </section>
         </Reveal>
 
-        {/* 5. Help & Support */}
+        {/* 6. Help & Health Guides */}
         <Reveal delay={0.1}>
           <section
             id="patient-help"
             data-tour="patient-help-section"
             aria-labelledby="help-heading"
-            className="rounded-3xl border border-berry/20 bg-soft p-6 shadow-soft sm:p-7"
+            className="rounded-3xl border border-berry/20 bg-soft p-5 shadow-soft sm:p-7"
           >
             <div className="flex items-center gap-2.5">
-              <HelpCircle className="size-6 text-berry" aria-hidden="true" />
+              <Bell className="size-6 text-berry" aria-hidden="true" />
               <h2 id="help-heading" className="text-lg font-extrabold text-ink sm:text-xl">
-                Need Help Using Okene HealthConnect?
+                Help &amp; Health Guides
               </h2>
             </div>
             <p className="mt-2 text-sm text-muted sm:text-base">
-              Here is how to get care quickly, even if this is your first time using a health app:
+              Simple steps to get care, even if this is your first time using a health app:
             </p>
 
             <ol className="mt-4 grid gap-3 text-sm text-ink sm:grid-cols-3">
               <li className="rounded-2xl border border-line bg-white p-4">
                 <span className="font-extrabold text-berry">1. Book a Visit:</span> Tap{" "}
-                <strong>Book an Appointment</strong>, pick your nearest Okene clinic, and choose a date.
+                <strong>Book Appointment</strong> and speak naturally or pick your clinic and date.
               </li>
               <li className="rounded-2xl border border-line bg-white p-4">
                 <span className="font-extrabold text-berry">2. Ask a Nurse or Doctor:</span> Tap{" "}
-                <strong>Talk to a Healthcare Provider</strong> to send a text, voice note, or call.
+                <strong>Talk to a Nurse or Doctor</strong> to send a message or voice note.
               </li>
               <li className="rounded-2xl border border-line bg-white p-4">
-                <span className="font-extrabold text-berry">3. Emergency Care:</span> If you have severe pain,
-                bleeding, or trouble breathing, go straight to the nearest PHC or{" "}
+                <span className="font-extrabold text-berry">3. Emergency:</span> If you have severe pain, heavy
+                bleeding, or trouble breathing, call <strong>{emergencyPhone}</strong> or go straight to{" "}
                 <strong>Reference Hospital, Okene</strong>.
               </li>
             </ol>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <a
-                href={`tel:${siteConfig.contact.phone.replace(/\s+/g, "")}`}
+              <Link
+                href={routes.education}
                 className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-berry px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-berry-dark"
               >
-                <Phone className="size-4" aria-hidden="true" />
-                <span>Call Support: {siteConfig.contact.phone}</span>
-              </a>
-              <Link
-                href={routes.centres}
-                className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-white px-5 py-3 text-sm font-bold text-ink transition-colors hover:border-berry/35 hover:text-berry"
-              >
-                <MapPin className="size-4 text-berry" aria-hidden="true" />
-                <span>See All Okene Clinics</span>
+                <span>Read Health Guides</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <TourTriggerButton label="Take a Guided Tour" />
             </div>

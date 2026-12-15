@@ -90,7 +90,7 @@ class AppointmentCreateSerializer(serializers.Serializer):
         default="scheduled",
     )
     booking_channel = serializers.ChoiceField(
-        choices=["patient_portal", "staff_assisted", "follow_up", "chw_referral"],
+        choices=["patient_portal", "patient_voice", "staff_assisted", "follow_up", "chw_referral"],
         required=False,
         default="staff_assisted",
     )

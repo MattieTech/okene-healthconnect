@@ -5,17 +5,19 @@ import { PatientSimpleDashboard } from "@/components/patients/patient-simple-das
 import { routes } from "@/config/site";
 import { fetchAppointmentsList } from "@/lib/appointments/api";
 import { fetchWorkspaceOverview, requireRole } from "@/lib/auth/server";
+import { fetchMyPatientPortalRecords } from "@/lib/patients/api";
 
 export const metadata: Metadata = { title: "Patient & Caregiver Home" };
 
 async function PatientDashboardContent() {
-  const [profile, overview, aptData] = await Promise.all([
+  const [profile, overview, aptData, portalData] = await Promise.all([
     requireRole(["patient"], {
       loginRedirect: routes.login,
       attemptedPath: routes.patientDashboard,
     }),
     fetchWorkspaceOverview(),
     fetchAppointmentsList(),
+    fetchMyPatientPortalRecords(),
   ]);
 
   return (
@@ -23,6 +25,7 @@ async function PatientDashboardContent() {
       profile={profile}
       overview={overview}
       appointments={aptData.results}
+      patientRecord={portalData?.own_record ?? null}
     />
   );
 }

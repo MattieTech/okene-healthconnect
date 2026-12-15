@@ -14,8 +14,12 @@ export const metadata: Metadata = {
   title: "My Appointments & Queue Status",
 };
 
-async function PatientAppointmentsContent() {
-  const [profile, aptData, catalog, portalRecords] = await Promise.all([
+async function PatientAppointmentsContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
+  const [profile, aptData, catalog, portalRecords, params] = await Promise.all([
     requireRole(["patient"], {
       loginRedirect: routes.login,
       attemptedPath: routes.patientAppointments,
@@ -23,7 +27,9 @@ async function PatientAppointmentsContent() {
     fetchAppointmentsList(),
     fetchFacilitiesAndServices(),
     fetchMyPatientPortalRecords(),
+    searchParams,
   ]);
+  const initialMode = params.mode === "voice" ? "voice" : "manual";
 
   const profiles: PatientEhrRecord[] = [];
   if (portalRecords?.own_record) profiles.push(portalRecords.own_record);
@@ -61,16 +67,21 @@ async function PatientAppointmentsContent() {
           services={catalog.services}
           profiles={profiles}
           todayIso={todayIso}
+          initialMode={initialMode}
         />
       </main>
     </div>
   );
 }
 
-export default function PatientAppointmentsPage() {
+export default function PatientAppointmentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
   return (
     <Suspense fallback={<WorkspaceLoadingFallback />}>
-      <PatientAppointmentsContent />
+      <PatientAppointmentsContent searchParams={searchParams} />
     </Suspense>
   );
 }

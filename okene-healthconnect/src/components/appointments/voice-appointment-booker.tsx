@@ -1,0 +1,489 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  CalendarPlus,
+  CheckCircle2,
+  Edit3,
+  Mic,
+  MicOff,
+  PhoneCall,
+  RefreshCw,
+} from "lucide-react";
+import { siteConfig } from "@/config/site";
+import { bookAppointmentAction, type AppointmentActionState } from "@/lib/appointments/actions";
+import type { FacilitySummary, ServiceCatalogueItem } from "@/lib/appointments/types";
+import type { PatientEhrRecord } from "@/lib/patients/types";
+
+type SpeechRecognitionAlternativeLike = { transcript: string };
+type SpeechRecognitionResultLike = { isFinal: boolean; 0: SpeechRecognitionAlternativeLike };
+type SpeechRecognitionEventLike = { results: ArrayLike<SpeechRecognitionResultLike> };
+type SpeechRecognitionErrorEventLike = { error: string };
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type WindowWithSpeech = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+};
+
+const EMERGENCY_PATTERNS = [
+  /chest pain/i,
+  /trouble breathing/i,
+  /can'?t breathe/i,
+  /cannot breathe/i,
+  /shortness of breath/i,
+  /heavy bleeding/i,
+  /severe bleeding/i,
+  /unconscious/i,
+  /fainted/i,
+  /convulsion/i,
+  /seizure/i,
+  /stroke/i,
+  /severe pain/i,
+  /water broke/i,
+  /emergency/i,
+];
+
+function addDaysIso(baseIso: string, days: number): string {
+  const dt = new Date(`${baseIso}T00:00:00`);
+  dt.setDate(dt.getDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+function parseVoiceAppointment(
+  text: string,
+  facilities: FacilitySummary[],
+  services: ServiceCatalogueItem[],
+  todayIso: string,
+) {
+  const lower = text.toLowerCase();
+
+  // 1. Emergency check (never auto-diagnose; only warn for urgent red-flag phrases)
+  const isUrgent = EMERGENCY_PATTERNS.some((rx) => rx.test(lower));
+
+  // 2. Facility match against DB facilities
+  let matchedFacilityId = "";
+  for (const f of facilities) {
+    const tokens = [f.name, f.ward]
+      .join(" ")
+      .toLowerCase()
+      .split(/[\s/,-]+/)
+      .filter((t) => t.length >= 4 && !["health", "centre", "center", "primary", "clinic", "post", "hospital", "okene"].includes(t));
+    if (tokens.some((tok) => lower.includes(tok))) {
+      matchedFacilityId = f.id;
+      break;
+    }
+  }
+
+  // 3. Date match
+  let matchedDate = "";
+  if (/\btomorrow\b/i.test(lower)) {
+    matchedDate = addDaysIso(todayIso, 1);
+  } else if (/\btoday\b/i.test(lower)) {
+    matchedDate = todayIso;
+  } else if (/\bnext week\b/i.test(lower)) {
+    matchedDate = addDaysIso(todayIso, 7);
+  } else {
+    const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+    const base = new Date(`${todayIso}T00:00:00`);
+    for (let i = 0; i < weekdays.length; i++) {
+      if (new RegExp(`\\b${weekdays[i]}\\b`, "i").test(lower)) {
+        const diff = (i - base.getDay() + 7) % 7 || 7;
+        matchedDate = addDaysIso(todayIso, diff);
+        break;
+      }
+    }
+  }
+
+  // 4. Service category match against DB services
+  let matchedServiceId = "";
+  const findByCategory = (cat: string) => services.find((s) => s.category === cat)?.id ?? "";
+  if (/antenatal|pregnant|pregnancy|anc|baby bump/i.test(lower)) {
+    matchedServiceId = findByCategory("anc");
+  } else if (/postnatal|after birth|newborn/i.test(lower)) {
+    matchedServiceId = findByCategory("pnc");
+  } else if (/immunisation|immunization|vaccine|vaccination|child|polio|pentavalent/i.test(lower)) {
+    matchedServiceId = findByCategory("immunisation");
+  } else if (/family planning|contraceptive/i.test(lower)) {
+    matchedServiceId = findByCategory("family_planning");
+  } else if (/blood pressure|hypertension|diabetes|sugar|chronic|asthma/i.test(lower)) {
+    matchedServiceId = findByCategory("chronic_care");
+  } else if (/lab|blood test|malaria test|test/i.test(lower)) {
+    matchedServiceId = findByCategory("laboratory");
+  } else if (text.trim().length > 0) {
+    matchedServiceId = findByCategory("outpatient") || services[0]?.id || "";
+  }
+
+  return {
+    isUrgent,
+    facilityId: matchedFacilityId,
+    serviceId: matchedServiceId,
+    scheduledDate: matchedDate,
+    reason: text.trim(),
+  };
+}
+
+export function VoiceAppointmentBooker({
+  facilities,
+  services,
+  profiles,
+  todayIso,
+  onSwitchToManual,
+}: {
+  facilities: FacilitySummary[];
+  services: ServiceCatalogueItem[];
+  profiles: PatientEhrRecord[];
+  todayIso: string;
+  onSwitchToManual: () => void;
+}) {
+  const [speechSupported, setSpeechSupported] = useState(true);
+  const [listening, setListening] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [micError, setMicError] = useState<string | null>(null);
+  const [hasReviewed, setHasReviewed] = useState(false);
+
+  const [patientId, setPatientId] = useState(profiles[0]?.id ?? "");
+  const [facilityId, setFacilityId] = useState(profiles[0]?.primary_facility?.id ?? "");
+  const [serviceId, setServiceId] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [reason, setReason] = useState("");
+  const [isUrgent, setIsUrgent] = useState(false);
+
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const [bookState, bookAction, bookPending] = useActionState<AppointmentActionState, FormData>(
+    bookAppointmentAction,
+    { status: "idle" },
+  );
+
+  useEffect(() => {
+    const win = window as WindowWithSpeech;
+    if (!win.SpeechRecognition && !win.webkitSpeechRecognition) {
+      setSpeechSupported(false);
+    }
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, []);
+
+  function applyInterpretation(text: string) {
+    const parsed = parseVoiceAppointment(text, facilities, services, todayIso);
+    setIsUrgent(parsed.isUrgent);
+    if (parsed.facilityId) setFacilityId(parsed.facilityId);
+    if (parsed.serviceId) setServiceId(parsed.serviceId);
+    if (parsed.scheduledDate) setScheduledDate(parsed.scheduledDate);
+    setReason(parsed.reason);
+    setHasReviewed(text.trim().length > 0);
+  }
+
+  function startListening() {
+    setMicError(null);
+    const win = window as WindowWithSpeech;
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setSpeechSupported(false);
+      setMicError("Voice recognition is not supported in this browser. You can type your request below or switch to Book Manually.");
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = "en-NG";
+      rec.continuous = false;
+      rec.interimResults = true;
+
+      let latestText = "";
+      rec.onresult = (event) => {
+        let combined = "";
+        for (let i = 0; i < event.results.length; i++) {
+          combined += event.results[i][0].transcript + " ";
+        }
+        latestText = combined.trim();
+        setTranscript(latestText);
+      };
+
+      rec.onerror = (event) => {
+        setListening(false);
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          setMicError(
+            "Microphone permission was denied. Please allow microphone access in your browser settings, or use Book Manually.",
+          );
+        } else if (event.error === "no-speech") {
+          setMicError("No speech was heard. Please tap the microphone and speak clearly.");
+        } else {
+          setMicError(`Voice recognition could not complete (${event.error}). Please try again or type below.`);
+        }
+      };
+
+      rec.onend = () => {
+        setListening(false);
+        if (latestText.trim()) {
+          applyInterpretation(latestText);
+        }
+      };
+
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+      setMicError("Could not start the microphone. Please check permissions or switch to Book Manually.");
+    }
+  }
+
+  function stopListening() {
+    recognitionRef.current?.stop();
+    setListening(false);
+  }
+
+  const missingFields: string[] = [];
+  if (hasReviewed) {
+    if (!facilityId) missingFields.push("Health Centre");
+    if (!serviceId) missingFields.push("Healthcare Service");
+    if (!scheduledDate) missingFields.push("Appointment Date");
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Microphone Interface */}
+      <div className="flex flex-col items-center rounded-3xl border border-line bg-warm/70 px-5 py-7 text-center sm:px-8">
+        <button
+          type="button"
+          onClick={listening ? stopListening : startListening}
+          aria-label={listening ? "Stop voice recording" : "Tap to speak your appointment request"}
+          className={`flex size-28 cursor-pointer items-center justify-center rounded-full shadow-lift transition-all duration-200 active:scale-95 sm:size-32 ${
+            listening
+              ? "animate-pulse bg-rose-600 text-white ring-8 ring-rose-200"
+              : "bg-berry text-white hover:bg-berry-dark"
+          }`}
+        >
+          {listening ? <MicOff className="size-12" /> : <Mic className="size-12" />}
+        </button>
+
+        <h3 className="mt-5 text-xl font-extrabold text-ink">
+          {listening ? "Listening… Tap to Stop" : "Tap the Microphone & Speak Naturally"}
+        </h3>
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
+          Tell us which health centre you want to visit, when you want to go, and why. For example:{" "}
+          <span className="font-semibold text-ink">
+            &ldquo;I want to visit Bariki Health Centre tomorrow because I have a headache.&rdquo;
+          </span>
+        </p>
+
+        {!speechSupported && (
+          <div className="mt-4 max-w-md rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">
+            Your browser does not support automatic voice recognition. You can type what you would like to say below, or{" "}
+            <button type="button" onClick={onSwitchToManual} className="underline">
+              switch to Book Manually
+            </button>
+            .
+          </div>
+        )}
+
+        {micError && (
+          <div
+            role="alert"
+            className="mt-4 max-w-md rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900"
+          >
+            {micError}
+          </div>
+        )}
+      </div>
+
+      {/* Editable Transcription Box */}
+      <div className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="voice-transcript" className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
+            <Edit3 className="size-4 text-berry" aria-hidden="true" />
+            What You Said (Review or Edit)
+          </label>
+          <button
+            type="button"
+            onClick={() => applyInterpretation(transcript)}
+            disabled={!transcript.trim()}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3.5 text-xs font-bold text-berry hover:bg-soft disabled:opacity-50"
+          >
+            <RefreshCw className="size-3.5" />
+            Update Details from Text
+          </button>
+        </div>
+        <textarea
+          id="voice-transcript"
+          rows={3}
+          value={transcript}
+          onChange={(e) => setTranscript(e.target.value)}
+          placeholder="Your spoken words will appear here. You can also type or fix any mistakes..."
+          className="mt-2 w-full rounded-xl border border-line bg-warm p-3 text-sm text-ink focus:border-accent focus:outline-none"
+        />
+      </div>
+
+      {/* Emergency Warning (Never auto-diagnoses) */}
+      {isUrgent && (
+        <div
+          role="alert"
+          className="rounded-2xl border-2 border-rose-500 bg-rose-50 p-5 text-rose-950 shadow-soft"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 size-6 shrink-0 text-rose-600" aria-hidden="true" />
+            <div className="space-y-2">
+              <h4 className="text-base font-extrabold text-rose-900">
+                Urgent Symptoms Detected — Do Not Wait for a Routine Appointment
+              </h4>
+              <p className="text-sm leading-relaxed">
+                If you or someone with you is having severe pain, heavy bleeding, trouble breathing, chest pain, or
+                fainting, please seek immediate medical care right away at the nearest Primary Healthcare Centre or{" "}
+                <strong>Reference Hospital, Okene</strong>.
+              </p>
+              <a
+                href={`tel:${siteConfig.contact.emergencyPhone}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700"
+              >
+                <PhoneCall className="size-4" aria-hidden="true" />
+                Call Emergency ({siteConfig.contact.emergencyPhone})
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Interpreted Appointment Details for Confirmation */}
+      {hasReviewed && (
+        <form action={bookAction} className="space-y-4 rounded-3xl border border-berry/25 bg-white p-5 shadow-soft sm:p-6">
+          <input type="hidden" name="booking_channel" value="patient_voice" />
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="inline-flex items-center gap-2 text-base font-extrabold text-ink">
+              <CheckCircle2 className="size-5 text-emerald-600" aria-hidden="true" />
+              Confirm Your Appointment Details
+            </h4>
+            {missingFields.length > 0 && (
+              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                Please select: {missingFields.join(", ")}
+              </span>
+            )}
+          </div>
+
+          {bookState.message && (
+            <div
+              role="status"
+              className={`rounded-2xl border px-4 py-3 text-sm font-semibold ${
+                bookState.status === "success"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  : "border-rose-200 bg-rose-50 text-rose-900"
+              }`}
+            >
+              {bookState.message}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {profiles.length > 0 && (
+              <div>
+                <label className="block text-xs font-bold text-ink">Who is this visit for? *</label>
+                <select
+                  name="patient_id"
+                  value={patientId}
+                  onChange={(e) => setPatientId(e.target.value)}
+                  className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+                >
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.full_name} ({p.patient_number})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-ink">Health Centre *</label>
+              <select
+                name="facility_id"
+                required
+                value={facilityId}
+                onChange={(e) => setFacilityId(e.target.value)}
+                className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+              >
+                <option value="">Select Health Centre...</option>
+                {facilities.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name} ({f.ward})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-ink">Service Needed *</label>
+              <select
+                name="service_id"
+                required
+                value={serviceId}
+                onChange={(e) => setServiceId(e.target.value)}
+                className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+              >
+                <option value="">Select Service...</option>
+                {services.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-ink">Appointment Date *</label>
+              <input
+                type="date"
+                name="scheduled_date"
+                required
+                min={todayIso}
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+                className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-ink">Reason for Visit</label>
+              <input
+                name="reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Reason for visit"
+                className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onSwitchToManual}
+              className="inline-flex min-h-12 cursor-pointer items-center rounded-2xl border border-line bg-white px-5 text-sm font-bold text-ink hover:bg-soft"
+            >
+              Switch to Manual Form
+            </button>
+            <button
+              type="submit"
+              disabled={bookPending}
+              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-berry px-6 text-sm font-bold text-white shadow-soft hover:bg-berry-dark disabled:opacity-60"
+            >
+              <CalendarPlus className="size-5" />
+              {bookPending ? "Saving Appointment…" : "Confirm & Book Appointment"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

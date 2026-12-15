@@ -26,12 +26,17 @@ async function StaffAppointmentsContent({ searchParams }: { searchParams: Search
   ]);
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const selectedDate = typeof params.date === "string" && params.date ? params.date : todayIso;
+  const hasExplicitDate = typeof params.date === "string" && params.date.length > 0;
+  const selectedDate = hasExplicitDate ? params.date! : todayIso;
   const statusFilter = typeof params.status === "string" ? params.status : "";
 
   const [board, apts, catalog, directory] = await Promise.all([
     fetchStaffQueueBoard(selectedDate),
-    fetchAppointmentsList({ date: selectedDate, status: statusFilter }),
+    fetchAppointmentsList({
+      date: hasExplicitDate ? selectedDate : undefined,
+      all_dates: !hasExplicitDate,
+      status: statusFilter,
+    }),
     fetchFacilitiesAndServices(),
     fetchPatientDirectory({ scope: "facility" }),
   ]);
@@ -50,7 +55,7 @@ async function StaffAppointmentsContent({ searchParams }: { searchParams: Search
               Appointments &amp; Waiting Queue
             </span>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-              {board?.facility?.name ?? profile.facilityName ?? "Okene PHC"} — Live Queue &amp; Bookings
+              {board?.facility?.name ?? profile.facilityName ?? "No Healthcare Centre Assigned"} — Live Queue &amp; Bookings
             </h1>
             <p className="mt-1 text-sm text-muted">
               Manage check-ins, clinical triage priority, waiting times, rescheduling, and missed-visit follow-ups.

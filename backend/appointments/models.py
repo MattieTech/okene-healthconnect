@@ -6,6 +6,7 @@ from django.db import models, transaction
 class Appointment(models.Model):
     BOOKING_CHANNELS = [
         ("patient_portal", "Patient Online Portal"),
+        ("patient_voice", "Patient Voice Booking"),
         ("staff_assisted", "Staff-Assisted Registration"),
         ("follow_up", "Clinician Follow-Up"),
         ("chw_referral", "Community Health Worker Referral"),

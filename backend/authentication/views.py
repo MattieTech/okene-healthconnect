@@ -593,22 +593,41 @@ def _resolve_staff_assignments(actor: User, data: dict, current_user: User | Non
         scope = "facility"
         fac_ids = [actor.facility_id] if actor.facility_id else []
     else:
-        fac_ids = list(dict.fromkeys([fid for fid in (data.get("facility_ids") or []) if fid]))
-        single_fid = data.get("facility_id")
-        if single_fid and single_fid not in fac_ids:
-            fac_ids.insert(0, single_fid)
+        has_facility_input = "facility_id" in data or "facility_ids" in data
+        if current_user is not None and not has_facility_input and scope == current_user.assignment_scope:
+            if scope == "lga_wide":
+                fac_ids = []
+            else:
+                fac_ids = []
+                if current_user.facility_id:
+                    fac_ids.append(current_user.facility_id)
+                for fid in current_user.assigned_facilities.filter(is_active=True).values_list("id", flat=True):
+                    if fid not in fac_ids:
+                        fac_ids.append(fid)
+        else:
+            fac_ids = list(dict.fromkeys([fid for fid in (data.get("facility_ids") or []) if fid]))
+            single_fid = data.get("facility_id")
+            if single_fid and single_fid not in fac_ids:
+                fac_ids.insert(0, single_fid)
 
-        if scope == "lga_wide":
-            fac_ids = []
-        elif scope == "multi_facility" and not fac_ids:
-            raise ValidationError({"facility_ids": "Select at least one healthcare centre for multi-centre assignment."})
-        elif scope == "facility":
-            if single_fid:
-                fac_ids = [single_fid]
-            elif fac_ids:
-                fac_ids = [fac_ids[0]]
+            if scope == "lga_wide":
+                fac_ids = []
+            elif scope == "multi_facility" and not fac_ids:
+                raise ValidationError({"facility_ids": "Select at least one healthcare centre for multi-centre assignment."})
+            elif scope == "facility":
+                if single_fid:
+                    fac_ids = [single_fid]
+                elif "facility_id" in data and single_fid is None:
+                    # Explicit unassignment of single facility
+                    fac_ids = []
+                elif fac_ids:
+                    fac_ids = [fac_ids[0]]
 
-    facilities = list(Facility.objects.filter(pk__in=fac_ids, is_active=True)) if fac_ids else []
+    if fac_ids:
+        fac_by_id = {f.id: f for f in Facility.objects.filter(pk__in=fac_ids, is_active=True)}
+        facilities = [fac_by_id[fid] for fid in fac_ids if fid in fac_by_id]
+    else:
+        facilities = []
     primary_fac = facilities[0] if facilities else None
     return primary_role, secondary_roles, scope, assigned_lga, primary_fac, facilities
 
@@ -720,7 +739,7 @@ class StaffAccountDetailView(APIView):
             pk=pk,
         )
         if not actor.has_any_role({UserRole.SYSTEM_ADMIN}):
-            if target.facility_id != actor.facility_id or target.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}):
+            if not actor.facility_id or not target.can_access_facility(actor.facility_id) or target.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}):
                 raise PermissionDenied("PHC Administrators can only manage staff assigned to their own facility.")
         return target
 
@@ -770,6 +789,9 @@ class StaffAccountDetailView(APIView):
                 target.last_active_at = None
 
         if any(k in d for k in ("role", "secondary_roles", "facility_id", "facility_ids", "assignment_scope", "assigned_lga")):
+            prev_fac_id = target.facility_id
+            prev_scope = target.assignment_scope
+            prev_fac_ids = set(target.assigned_facilities.values_list("id", flat=True))
             primary_role, secondary_roles, scope, assigned_lga, primary_fac, facilities = _resolve_staff_assignments(
                 actor, d, current_user=target
             )
@@ -783,6 +805,9 @@ class StaffAccountDetailView(APIView):
             target.is_staff = UserRole.SYSTEM_ADMIN in [primary_role, *secondary_roles]
             target.save()
             target.assigned_facilities.set(facilities)
+            new_fac_ids = {f.id for f in facilities}
+            if prev_fac_id != target.facility_id or prev_scope != scope or prev_fac_ids != new_fac_ids:
+                invalidate_tokens = True
         else:
             target.save()
 
@@ -862,7 +887,7 @@ class StaffAccountToggleActiveView(APIView):
         if target.id == actor.id:
             return Response({"detail": "You cannot deactivate your own active account."}, status=status.HTTP_400_BAD_REQUEST)
         if not actor.has_any_role({UserRole.SYSTEM_ADMIN}):
-            if target.facility_id != actor.facility_id or target.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}):
+            if not actor.facility_id or not target.can_access_facility(actor.facility_id) or target.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}):
                 raise PermissionDenied("PHC Administrators can only manage staff assigned to their own facility.")
 
         target.is_active = not target.is_active

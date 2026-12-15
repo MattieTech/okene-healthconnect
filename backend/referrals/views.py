@@ -43,11 +43,12 @@ def generate_referral_number() -> str:
 
 
 def _resolve_facility(user: User, patient: Patient | None = None) -> Facility:
-    if user.facility:
-        return user.facility
-    if patient and patient.primary_facility:
+    fac = user.resolve_operating_facility()
+    if fac:
+        return fac
+    if user.is_lga_wide_scope() and patient and patient.primary_facility:
         return patient.primary_facility
-    return Facility.objects.filter(is_active=True, is_referral_destination=False).first()
+    raise PermissionDenied("No healthcare facility is currently assigned to your account.")
 
 
 class ReferralListAndCreateView(APIView):
@@ -67,8 +68,9 @@ class ReferralListAndCreateView(APIView):
         qs = Referral.objects.select_related(
             "patient", "source_facility", "destination_facility", "referred_by", "counter_referral"
         ).all()
-        if user.facility_id and user.role not in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR):
-            qs = qs.filter(Q(source_facility_id=user.facility_id) | Q(destination_facility_id=user.facility_id))
+        auth_fac_ids = user.get_authorized_facility_ids()
+        if auth_fac_ids is not None:
+            qs = qs.filter(Q(source_facility_id__in=auth_fac_ids) | Q(destination_facility_id__in=auth_fac_ids))
 
         if user.role in (UserRole.LGA_SUPERVISOR, UserRole.SYSTEM_ADMIN):
             return Response(

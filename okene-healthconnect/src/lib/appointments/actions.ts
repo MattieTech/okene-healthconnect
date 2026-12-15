@@ -75,6 +75,8 @@ export async function bookAppointmentAction(
   const facilityId = getStr(formData, "facility_id");
   const scheduledTime = getStr(formData, "scheduled_time");
 
+  const bookingChannel = getStr(formData, "booking_channel");
+
   const body: Record<string, unknown> = {
     service_id: serviceId,
     scheduled_date: scheduledDate,
@@ -83,6 +85,7 @@ export async function bookAppointmentAction(
     reason: getStr(formData, "reason"),
     immediate_checkin: formData.get("immediate_checkin") === "on",
   };
+  if (bookingChannel) body.booking_channel = bookingChannel;
   if (patientId) body.patient_id = patientId;
   if (facilityId) body.facility_id = facilityId;
 

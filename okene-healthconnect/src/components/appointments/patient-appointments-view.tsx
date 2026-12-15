@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarPlus, CheckCircle2, Clock, RefreshCw, XCircle } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ClipboardList, Clock, Mic, RefreshCw, XCircle } from "lucide-react";
+import { VoiceAppointmentBooker } from "@/components/appointments/voice-appointment-booker";
 import {
   bookAppointmentAction,
   cancelAppointmentAction,
@@ -103,14 +104,17 @@ export function PatientAppointmentsView({
   services,
   profiles,
   todayIso,
+  initialMode = "manual",
 }: {
   appointments: AppointmentItem[];
   facilities: FacilitySummary[];
   services: ServiceCatalogueItem[];
   profiles: PatientEhrRecord[];
   todayIso: string;
+  initialMode?: "voice" | "manual";
 }) {
   const prefersReduced = useReducedMotion();
+  const [bookingMode, setBookingMode] = useState<"voice" | "manual">(initialMode);
   const [selectedService, setSelectedService] = useState("");
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [bookState, bookAction, bookPending] = useActionState<AppointmentActionState, FormData>(bookAppointmentAction, { status: "idle" });
@@ -160,26 +164,76 @@ export function PatientAppointmentsView({
             </ol>
           </div>
 
-          <AnimatePresence>
-            {bookState.message && (
-              <motion.p
-                role="status"
-                initial={prefersReduced ? false : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: DURATION.fast, ease: EASE_CALM }}
-                className={`mt-4 rounded-2xl border px-4 py-3 text-xs font-semibold ${
-                  bookState.status === "success"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                    : "border-accent/40 bg-soft text-berry"
-                }`}
-              >
-                {bookState.message}
-              </motion.p>
-            )}
-          </AnimatePresence>
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setBookingMode("voice")}
+              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-all ${
+                bookingMode === "voice"
+                  ? "border-berry bg-blush/50 text-berry shadow-xs"
+                  : "border-line bg-warm text-ink hover:border-berry/35"
+              }`}
+            >
+              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-berry text-white">
+                <Mic className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-extrabold">A. Book by Voice</p>
+                <p className="text-xs text-muted">Speak naturally — no typing needed</p>
+              </div>
+            </button>
 
-          <form action={bookAction} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setBookingMode("manual")}
+              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-all ${
+                bookingMode === "manual"
+                  ? "border-berry bg-blush/50 text-berry shadow-xs"
+                  : "border-line bg-warm text-ink hover:border-berry/35"
+              }`}
+            >
+              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-soft text-berry">
+                <ClipboardList className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-extrabold">B. Book Manually</p>
+                <p className="text-xs text-muted">Choose clinic, service, and date yourself</p>
+              </div>
+            </button>
+          </div>
+
+          {bookingMode === "voice" ? (
+            <div className="mt-5">
+              <VoiceAppointmentBooker
+                facilities={facilities}
+                services={services}
+                profiles={profiles}
+                todayIso={todayIso}
+                onSwitchToManual={() => setBookingMode("manual")}
+              />
+            </div>
+          ) : (
+            <>
+              <AnimatePresence>
+                {bookState.message && (
+                  <motion.p
+                    role="status"
+                    initial={prefersReduced ? false : { opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: DURATION.fast, ease: EASE_CALM }}
+                    className={`mt-4 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+                      bookState.status === "success"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                        : "border-accent/40 bg-soft text-berry"
+                    }`}
+                  >
+                    {bookState.message}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+
+              <form action={bookAction} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {profiles.length > 0 && (
               <div>
                 <label className="block text-xs font-semibold text-ink">Who is this visit for? *</label>
@@ -275,6 +329,8 @@ export function PatientAppointmentsView({
               </button>
             </div>
           </form>
+            </>
+          )}
         </section>
       </Reveal>
 

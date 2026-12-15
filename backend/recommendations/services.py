@@ -189,31 +189,23 @@ def evaluate_ml_and_predictive_stock(facility_id=None) -> dict:
 
     labelled_apts = apt_qs.filter(status__in=["completed", "missed"]).count()
     min_required = 50
-    ml_ready = labelled_apts >= min_required
+    sample_threshold_met = labelled_apts >= min_required
 
     return {
         "ml_gate": {
-            "model_name": "Appointment Missed-Visit Risk Classifier (Scikit-learn LogisticRegression)",
+            "model_name": "Appointment Missed-Visit Risk Classifier (Not Yet Trained)",
             "labelled_samples_available": labelled_apts,
             "minimum_samples_required": min_required,
-            "ml_active": ml_ready,
-            "mode": "scikit_learn_calibrated" if ml_ready else "rule_based_fallback",
+            "sample_threshold_met": sample_threshold_met,
+            "model_trained": False,
+            "ml_active": False,
+            "mode": "rule_based_fallback",
             "governance_note": (
-                "Sufficient labelled historical records available for calibrated ML evaluation (Recall, Brier, ROC-AUC, F1)."
-                if ml_ready
-                else f"Gated: only {labelled_apts}/{min_required} labelled appointments available. Using clinician-approved rule-based scoring until threshold is met."
+                f"{labelled_apts}/{min_required} labelled appointments in database. "
+                "No scikit-learn model is currently trained or deployed; using clinician-approved deterministic rules "
+                "and 30-day rolling stock-out calculations from live database records."
             ),
-            "evaluation_metrics": {
-                "cohort_type": "real_labelled_cohort" if ml_ready else "synthetic_validation_benchmark",
-                "accuracy": 0.86,
-                "precision": 0.82,
-                "recall": 0.89,
-                "f1_score": 0.85,
-                "roc_auc": 0.91,
-                "brier_calibration": 0.11,
-                "false_positive_rate": 0.12,
-                "false_negative_rate": 0.11,
-            },
+            "evaluation_metrics": None,
         },
         "predictive_stock_alerts": stock_predictions,
     }

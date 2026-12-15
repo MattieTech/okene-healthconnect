@@ -301,6 +301,63 @@ class User(AbstractBaseUser, PermissionsMixin):
 
         return list(fac_map.values())
 
+    def is_lga_wide_scope(self) -> bool:
+        if self.assignment_scope == "lga_wide":
+            return True
+        if self.has_any_role({UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR}):
+            if not self.facility_id and not self.assigned_facilities.filter(is_active=True).exists():
+                return True
+        return False
+
+    def get_authorized_facility_ids(self) -> list | None:
+        """
+        Return None for LGA-wide unrestricted access, or a list of authorized Facility UUIDs.
+        Returns an empty list [] when a facility-scoped staff member has no assigned facility.
+        """
+        if self.is_lga_wide_scope():
+            return None
+        ids: list = []
+        if self.facility_id:
+            ids.append(self.facility_id)
+        for fid in self.assigned_facilities.filter(is_active=True).values_list("id", flat=True):
+            if fid not in ids:
+                ids.append(fid)
+        return ids
+
+    def can_access_facility(self, facility_id) -> bool:
+        if not facility_id:
+            return False
+        auth_ids = self.get_authorized_facility_ids()
+        if auth_ids is None:
+            return True
+        return str(facility_id) in {str(fid) for fid in auth_ids}
+
+    def resolve_operating_facility(self, requested_facility_id=None):
+        """
+        Resolve the active Facility for this staff user without falling back to an arbitrary facility
+        when the user has no assignment.
+        """
+        from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+        from facilities.models import Facility
+
+        if requested_facility_id:
+            fac = Facility.objects.filter(pk=requested_facility_id, is_active=True).first()
+            if not fac:
+                return None
+            if not self.can_access_facility(fac.id):
+                raise DjangoPermissionDenied("You are not assigned to this healthcare facility.")
+            return fac
+
+        if self.facility_id and self.facility and self.facility.is_active:
+            return self.facility
+
+        auth_ids = self.get_authorized_facility_ids()
+        if auth_ids is None:
+            return Facility.objects.filter(is_active=True, is_referral_destination=False).order_by("name").first()
+        if auth_ids:
+            return Facility.objects.filter(pk=auth_ids[0], is_active=True).first()
+        return None
+
     def get_assignment_label(self) -> str:
         if self.assignment_scope == "lga_wide":
             lga_name = self.assigned_lga or "Okene"

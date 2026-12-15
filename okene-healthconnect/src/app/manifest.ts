@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Okene HealthConnect — Primary Healthcare Service Delivery System",
-    short_name: "Okene PHC",
+    name: "Okeni Health Connect (OHN) — Student Project",
+    short_name: "OHN",
     description:
       "Offline-capable Primary Healthcare Management and Service Delivery System for Okene LGA, Kogi State.",
     start_url: "/",
