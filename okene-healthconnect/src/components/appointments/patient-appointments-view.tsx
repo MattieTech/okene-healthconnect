@@ -167,6 +167,7 @@ export function PatientAppointmentsView({
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
+              data-tour="patient-voice-booking-option"
               onClick={() => setBookingMode("voice")}
               className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-all ${
                 bookingMode === "voice"

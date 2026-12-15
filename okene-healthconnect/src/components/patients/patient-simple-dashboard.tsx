@@ -220,7 +220,7 @@ export function PatientSimpleDashboard({
         </Reveal>
 
         {/* Compact Horizontal Quick-Action Strip (Emergency, Health Centre, Help) */}
-        <section aria-label="Quick emergency and support actions">
+        <section data-tour="patient-quick-strip" aria-label="Quick emergency and support actions">
           <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
             <a
               href={`tel:${emergencyPhone}`}
@@ -270,6 +270,7 @@ export function PatientSimpleDashboard({
 
         <Reveal delay={0.03}>
           <section
+            data-tour="patient-vitals-section"
             aria-labelledby="patient-vitals-heading"
             className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
           >
@@ -436,6 +437,7 @@ export function PatientSimpleDashboard({
         {/* 5. Health Centre Contact & Additional Resources */}
         <Reveal delay={0.08}>
           <section
+            data-tour="patient-centre-contact"
             aria-labelledby="centre-contact-heading"
             className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
           >
