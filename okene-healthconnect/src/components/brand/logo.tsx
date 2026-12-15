@@ -22,7 +22,7 @@ export function Logo({ className, inverse = false }: { className?: string; inver
   return (
     <Link
       href="/"
-      aria-label="Okeni Health Connect (OHN) — Student Project"
+      aria-label="Okene Health Connect (OHC) — Student Project"
       className={cn("inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent", className)}
     >
       <LogoMark inverse={inverse} className="size-8 shrink-0 sm:size-9" />
@@ -33,7 +33,7 @@ export function Logo({ className, inverse = false }: { className?: string; inver
             inverse ? "text-white" : "text-ink",
           )}
         >
-          OHN
+          OHC
         </span>
         <span
           aria-hidden="true"

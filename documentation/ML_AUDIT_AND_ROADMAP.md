@@ -1,4 +1,4 @@
-# Okeni Health Connect (OHN) — Machine Learning & AI Technical Audit and Roadmap
+# Okene Health Connect (OHC) — Machine Learning & AI Technical Audit and Roadmap
 
 > **Student Project Notice:** This audit reflects the actual state of the codebase and database as inspected. No fabricated datasets, training results, or accuracy metrics are included.
 

@@ -5,8 +5,8 @@
  */
 
 export const siteConfig = {
-  name: "Okeni Health Connect",
-  shortName: "OHN",
+  name: "Okene Health Connect",
+  shortName: "OHC",
   projectLabel: "STUDENT PROJECT",
   tagline: "Better Healthcare, Closer to You.",
   description:
