@@ -21,6 +21,7 @@ import {
   updateStaffAccountAction,
 } from "@/lib/staff_accounts/actions";
 import type { StaffAccountItem } from "@/lib/staff_accounts/types";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 
 type StaffAccountsWorkspaceProps = {
   staff: StaffAccountItem[];
@@ -74,7 +75,10 @@ function StaffRow({
   const secondarySet = new Set(s.secondary_roles ?? []);
 
   return (
-    <div className="rounded-2xl border border-line bg-warm/60 p-4 text-xs">
+    <div className="glass-panel rounded-2xl p-4 text-xs">
+      <ActionToastFeedback state={toggleState} successTitle="Account Status Updated" />
+      <ActionToastFeedback state={editState} successTitle="Staff Account Updated" />
+      <ActionToastFeedback state={delState} successTitle="Staff Account Deleted" />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -456,6 +460,7 @@ export function StaffAccountsWorkspace({
 
   return (
     <div data-tour="staff-accounts-workspace" className="space-y-6">
+      <ActionToastFeedback state={state} successTitle="Staff Account Created" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"

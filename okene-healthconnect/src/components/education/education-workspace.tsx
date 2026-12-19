@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { Bell, BookOpen, Check, Languages, MessageSquareHeart, Send } from "lucide-react";
 import type { FacilitySummary } from "@/lib/appointments/types";
 import {
@@ -41,6 +42,8 @@ export function EducationWorkspace({
 
   return (
     <div className="space-y-6">
+      <ActionToastFeedback state={sendState} successTitle="Notification Sent" />
+      <ActionToastFeedback state={fbState} successTitle="Feedback Submitted" />
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

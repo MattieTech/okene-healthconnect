@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -22,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { Icon3D } from "@/components/motion/icon-3d";
+import { ActionToastFeedback, useToast } from "@/components/ui/toast-provider";
 import { VoiceNoteRecorder } from "@/components/telehealth/voice-note-recorder";
 import { WebRtcCallOverlay } from "@/components/telehealth/webrtc-call-overlay";
 import type { PatientListItem } from "@/lib/patients/types";
@@ -117,8 +119,10 @@ function VoiceNoteBubblePlayer({
       el.pause();
       setPlaying(false);
     } else {
-      void el.play();
-      setPlaying(true);
+      void el
+        .play()
+        .then(() => setPlaying(true))
+        .catch(() => setPlaying(false));
     }
   }
 
@@ -182,6 +186,8 @@ export function TelehealthWorkspace({
   canStartAsStaff,
   canReply,
 }: TelehealthWorkspaceProps) {
+  const router = useRouter();
+  const toast = useToast();
   const [sessions, setSessions] = useState<TelehealthSessionItem[]>(initialSessions);
   const [sessionInfo, setSessionInfo] = useState<TelehealthSessionItem | null>(initialThread?.session ?? null);
   const [messages, setMessages] = useState<TelehealthMessageItem[]>(initialThread?.messages ?? []);
@@ -213,6 +219,16 @@ export function TelehealthWorkspace({
   const [startState, startAction, startPending] = useActionState(startTelehealthSessionAction, {
     status: "idle",
   });
+
+  useEffect(() => {
+    if (startState.status === "success" && startState.sessionId) {
+      const timer = window.setTimeout(() => {
+        setShowNewForm(false);
+        router.push(`/telehealth?session=${encodeURIComponent(startState.sessionId!)}`);
+      }, 150);
+      return () => window.clearTimeout(timer);
+    }
+  }, [startState.status, startState.sessionId, router]);
 
   const activeVisitId = sessionInfo?.id ?? "";
 
@@ -329,7 +345,9 @@ export function TelehealthWorkspace({
       const payload = (await res.json().catch(() => null)) as TelehealthMessageItem & { detail?: string } | null;
       if (!res.ok || !payload) {
         setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
-        setSendError(payload?.detail || "Could not send message. Please try again.");
+        const msg = payload?.detail || "Could not send message. Please try again.";
+        setSendError(msg);
+        toast.error(msg, "Message Failed");
         setDraftText(text);
         return;
       }
@@ -460,12 +478,15 @@ export function TelehealthWorkspace({
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as { detail?: string } | null;
-        setSendError(err?.detail || `Could not send voice note (error ${res.status}).`);
+        const msg = err?.detail || `Could not send voice note (error ${res.status}).`;
+        setSendError(msg);
+        toast.error(msg, "Voice Note Failed");
         return;
       }
       const saved = (await res.json()) as TelehealthMessageItem;
       setMessages((prev) => [...prev, saved]);
       setRecordingMode(false);
+      toast.success("Voice note sent.", "Telehealth");
       void refreshSessionsList();
     } catch {
       setSendError("Network error while sending voice note. Please check your connection.");
@@ -483,6 +504,7 @@ export function TelehealthWorkspace({
 
   return (
     <div className="space-y-4">
+      <ActionToastFeedback state={startState} successTitle="Consultation Started" />
       {(outgoingCallReq || incomingCall) && sessionInfo && (
         <WebRtcCallOverlay
           key={incomingCall?.id ?? outgoingCallReq?.nonce ?? "call"}
@@ -521,7 +543,7 @@ export function TelehealthWorkspace({
       </div>
 
       {showNewForm && (isPatient || canStartAsStaff) && !mobileShowChat && (
-        <section className="rounded-3xl border border-line bg-white p-5 shadow-soft">
+        <section className="glass-panel-strong rounded-3xl p-5">
           <div className="flex items-center gap-3">
             <Icon3D name="appointment-telehealth" size="sm" interactive={false} />
             <div>
@@ -612,7 +634,7 @@ export function TelehealthWorkspace({
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Left Thread List */}
         <section
-          className={`rounded-3xl border border-line bg-white p-3.5 shadow-soft sm:p-4 lg:col-span-4 ${
+          className={`glass-panel rounded-3xl p-3.5 sm:p-4 lg:col-span-4 ${
             mobileShowChat ? "hidden lg:block" : "block"
           }`}
         >
@@ -681,7 +703,7 @@ export function TelehealthWorkspace({
         {/* Right Chat Window */}
         <section className={`min-w-0 lg:col-span-8 ${mobileShowChat ? "block" : "hidden lg:block"}`}>
           {!sessionInfo ? (
-            <div className="flex min-h-[28rem] flex-col items-center justify-center rounded-[1.75rem] border border-line bg-white p-8 text-center shadow-lift">
+            <div className="glass-panel-strong flex min-h-[28rem] flex-col items-center justify-center rounded-[1.75rem] p-8 text-center">
               <Icon3D name="appointment-telehealth" size="md" interactive={false} />
               <h3 className="mt-4 text-base font-bold text-ink">Select a conversation</h3>
               <p className="mt-1 max-w-sm text-xs text-muted">
@@ -690,7 +712,7 @@ export function TelehealthWorkspace({
               </p>
             </div>
           ) : (
-            <div className="flex h-[calc(100dvh-10.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-[1.25rem] border border-line bg-white shadow-lift sm:h-[38rem] sm:rounded-[1.75rem]">
+            <div className="glass-panel-strong flex h-[calc(100dvh-10.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-[1.25rem] sm:h-[38rem] sm:rounded-[1.75rem]">
               {/* Chat Header */}
               <div className="flex shrink-0 items-center gap-2.5 border-b border-line bg-white px-3 py-3 sm:gap-3 sm:px-4">
                 <Link

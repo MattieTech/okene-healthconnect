@@ -15,6 +15,7 @@ import type { PatientEhrRecord } from "@/lib/patients/types";
 import { Icon3D } from "@/components/motion/icon-3d";
 import { DURATION, EASE_CALM, SPRING_GENTLE } from "@/components/motion/motion-config";
 import { Reveal } from "@/components/motion/scroll-reveal";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 
 function PatientAppointmentActions({ apt, todayIso }: { apt: AppointmentItem; todayIso: string }) {
   const [mode, setMode] = useState<"none" | "reschedule" | "cancel">("none");
@@ -26,6 +27,8 @@ function PatientAppointmentActions({ apt, todayIso }: { apt: AppointmentItem; to
 
   return (
     <div className="mt-3 space-y-2 border-t border-line pt-3">
+      <ActionToastFeedback state={reschedState} successTitle="Appointment Rescheduled" />
+      <ActionToastFeedback state={cancelState} successTitle="Appointment Cancelled" />
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -123,9 +126,10 @@ export function PatientAppointmentsView({
 
   return (
     <div data-tour="patient-appointments-workspace" className="space-y-6">
+      <ActionToastFeedback state={bookState} successTitle="Appointment Booked" />
       {/* Book Appointment Form */}
       <Reveal>
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-soft sm:p-7">
+        <section className="glass-panel-strong rounded-3xl p-6 sm:p-7">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <Icon3D name="appointment-telehealth" size="sm" interactive={false} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { QrCode, Search } from "lucide-react";
 import {
   lookupPatientByQrAction,
@@ -11,7 +12,8 @@ export function QrLookupBar() {
   const [state, formAction, isPending] = useActionState<PatientMutationState, FormData>(lookupPatientByQrAction, { status: "idle" });
 
   return (
-    <div className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6">
+    <div className="glass-panel-strong rounded-3xl p-5 sm:p-6">
+      <ActionToastFeedback state={state} successTitle="Patient Found" />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-2xl bg-blush text-berry">

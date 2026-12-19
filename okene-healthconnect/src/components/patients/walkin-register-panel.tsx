@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, UserPlus } from "lucide-react";
 import {
   registerWalkInPatientAction,
@@ -30,7 +31,8 @@ export function WalkInRegisterPanel({ canRecordClinical }: { canRecordClinical: 
   const isExpanded = open || state.status === "duplicate_review" || state.status === "error";
 
   return (
-    <section className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6">
+    <section className="glass-panel-strong rounded-3xl p-5 sm:p-6">
+      <ActionToastFeedback state={state} successTitle="Walk-In Patient Registered" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-2xl bg-blush text-berry">

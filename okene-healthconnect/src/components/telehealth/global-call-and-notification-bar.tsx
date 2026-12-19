@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { SPRING_GENTLE } from "@/components/motion/motion-config";
 import {
   Bell,
   BellRing,
@@ -106,6 +108,7 @@ async function showBrowserNotification(
 export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId: string }) {
   const router = useRouter();
   const pathname = usePathname();
+  const prefersReduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -122,11 +125,14 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
   const notifiedCallIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      setNotifPerm("unsupported");
-    } else {
-      setNotifPerm(Notification.permission);
-    }
+    const timer = window.setTimeout(() => {
+      if (typeof window === "undefined" || !("Notification" in window)) {
+        setNotifPerm("unsupported");
+      } else {
+        setNotifPerm(Notification.permission);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const syncWebPushSubscription = useCallback(async () => {
@@ -264,11 +270,14 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
   }, [acceptedCall]);
 
   useEffect(() => {
-    void loadInbox();
-    void pollIncomingCalls();
+    const initTimer = window.setTimeout(() => {
+      void loadInbox();
+      void pollIncomingCalls();
+    }, 0);
     const inboxTimer = setInterval(() => void loadInbox(), 5_000);
     const callTimer = setInterval(() => void pollIncomingCalls(), 3_000);
     return () => {
+      window.clearTimeout(initTimer);
       clearInterval(inboxTimer);
       clearInterval(callTimer);
     };
@@ -380,8 +389,15 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
           )}
         </button>
 
-        {open && (
-          <div className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-3xl border border-line bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96">
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
+              transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
+              className="glass-panel-strong fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-y-auto rounded-3xl p-4 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96"
+            >
             <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
               <div>
                 <p className="text-sm font-bold text-ink">Notifications</p>
@@ -518,15 +534,21 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
                 })
               )}
             </div>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       {/* WhatsApp-style Floating New Message Pop-up */}
+      <AnimatePresence>
       {messagePopup && !showGlobalBanner && (
-        <div
+        <motion.div
+          initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 16, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
+          transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
           role="status"
-          className="fixed right-4 bottom-20 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-3xl border border-berry/35 bg-white p-4 shadow-xl md:bottom-6"
+          className="glass-panel-strong fixed right-4 bottom-20 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-3xl border-berry/35 p-4 md:bottom-6"
         >
           <div className="flex items-start gap-3">
             <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-2xl bg-blush text-berry">
@@ -553,15 +575,21 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* WhatsApp-style Incoming Call Pop-up */}
+      <AnimatePresence>
       {showGlobalBanner && incomingCall && (
-        <div
+        <motion.div
+          initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 16, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
+          transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
           role="dialog"
           aria-label="Incoming telehealth call"
-          className="fixed right-4 bottom-20 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-3xl border-2 border-berry bg-white p-4 shadow-2xl md:bottom-6"
+          className="glass-panel-strong fixed right-4 bottom-20 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-3xl border-2 border-berry p-4 shadow-2xl md:bottom-6"
         >
           <div className="flex items-start gap-3">
             <span className="inline-flex size-11 shrink-0 animate-pulse items-center justify-center rounded-2xl bg-berry text-white">
@@ -599,8 +627,9 @@ export function GlobalCallAndNotificationBar({ currentUserId }: { currentUserId:
               <Phone className="size-4" /> Accept
             </button>
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {acceptedCall && (
         <WebRtcCallOverlay

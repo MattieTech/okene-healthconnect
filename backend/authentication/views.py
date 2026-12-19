@@ -26,6 +26,7 @@ from .serializers import (
     LoginRequestSerializer,
     PatientOnboardingSerializer,
     PatientRegistrationSerializer,
+    ProfileSelfUpdateSerializer,
     StaffProvisionSerializer,
     StaffUpdateSerializer,
     UserProfileSerializer,
@@ -308,12 +309,78 @@ class PatientOnboardingView(APIView):
 
 
 class CurrentUserProfileView(APIView):
-    """GET /api/v1/auth/me/ — Returns server-verified profile, role, facility, and RBAC permissions."""
+    """GET/PATCH /api/v1/auth/me/ — Returns or updates server-verified profile, role, facility, and RBAC permissions."""
 
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         user = User.objects.select_related("facility", "patient_record").get(pk=request.user.pk)
+        return Response({"user": UserProfileSerializer(user).data})
+
+    def patch(self, request):
+        serializer = ProfileSelfUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user: User = User.objects.select_related("facility", "patient_record").get(pk=request.user.pk)
+
+        update_fields = ["updated_at"]
+        if "first_name" in data:
+            user.first_name = data["first_name"]
+            update_fields.append("first_name")
+        if "last_name" in data:
+            user.last_name = data["last_name"]
+            update_fields.append("last_name")
+        if "email" in data:
+            next_email = (data["email"] or "").strip().lower() or None
+            if next_email and User.objects.exclude(pk=user.pk).filter(email__iexact=next_email).exists():
+                return Response(
+                    {"detail": "An account with this email address already exists."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user.email = next_email
+            update_fields.append("email")
+        if "phone" in data:
+            next_phone = data["phone"]
+            if next_phone and User.objects.exclude(pk=user.pk).filter(phone=next_phone).exists():
+                return Response(
+                    {"detail": "An account with this phone number already exists."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user.phone = next_phone
+            update_fields.append("phone")
+
+        if not user.email and not user.phone:
+            return Response(
+                {"detail": "At least one email address or phone number is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.save(update_fields=update_fields)
+
+        if hasattr(user, "patient_record") and user.patient_record is not None:
+            patient = user.patient_record
+            p_fields = []
+            if "first_name" in data:
+                patient.first_name = user.first_name
+                p_fields.append("first_name")
+            if "last_name" in data:
+                patient.last_name = user.last_name
+                p_fields.append("last_name")
+            if "phone" in data and user.phone:
+                patient.phone = user.phone
+                p_fields.append("phone")
+            if p_fields:
+                p_fields.append("updated_at")
+                patient.save(update_fields=p_fields)
+
+        record_audit_event(
+            request=request,
+            actor=user,
+            action="AUTH_PROFILE_UPDATED",
+            entity_type="User",
+            entity_id=str(user.id),
+            details={"updated_fields": [f for f in update_fields if f != "updated_at"]},
+        )
         return Response({"user": UserProfileSerializer(user).data})
 
 
@@ -557,13 +624,19 @@ class UpdatePasswordView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
+        current_password = request.data.get("current_password")
         new_password = str(request.data.get("password", ""))
+        user: User = request.user
+        if current_password is not None and not user.check_password(str(current_password)):
+            return Response(
+                {"detail": "Your current password is incorrect."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if len(new_password) < 8:
             return Response(
                 {"detail": "Password must be at least 8 characters long."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        user: User = request.user
         user.set_password(new_password)
         user.save(update_fields=["password", "updated_at"])
         record_audit_event(

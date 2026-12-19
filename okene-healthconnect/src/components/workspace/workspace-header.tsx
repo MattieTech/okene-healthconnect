@@ -15,11 +15,14 @@ import {
   Home,
   Languages,
   LayoutDashboard,
+  Loader2,
   LogOut,
   type LucideIcon,
   Microscope,
   Pill,
+  Search,
   Send,
+  Settings,
   ShieldCheck,
   Stethoscope,
   Syringe,
@@ -32,6 +35,7 @@ import { InactivityGuard } from "@/components/auth/inactivity-guard";
 import { Logo } from "@/components/brand/logo";
 import { DURATION, EASE_CALM, SPRING_GENTLE } from "@/components/motion/motion-config";
 import { GlobalCallAndNotificationBar } from "@/components/telehealth/global-call-and-notification-bar";
+import { GlassModal } from "@/components/ui/glass";
 import { routes } from "@/config/site";
 import { signOutAction } from "@/lib/auth/actions";
 import { dispatchTourEvent, TOUR_EVENTS } from "@/lib/tour/tour-events";
@@ -105,22 +109,33 @@ export function WorkspaceHeader({
   activeNav: NavKey;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [patientResults, setPatientResults] = useState<
+    Array<{ id: string; full_name: string; patient_number: string; phone?: string | null }>
+  >([]);
+  const [searchingPatients, setSearchingPatients] = useState(false);
   const [lang, setLang] = useState<"en" | "ebira">("en");
   const prefersReduced = useReducedMotion();
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("okene_lang");
-      if (saved === "ebira" || saved === "en") setLang(saved);
-    } catch {
-      // Ignore
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem("okene_lang");
+        if (saved === "ebira" || saved === "en") setLang(saved);
+      } catch {
+        // Ignore
+      }
+    }, 0);
     const onLangChanged = (e: Event) => {
       const next = (e as CustomEvent<"en" | "ebira">).detail;
       if (next === "en" || next === "ebira") setLang(next);
     };
     window.addEventListener("ohc:lang-changed", onLangChanged);
-    return () => window.removeEventListener("ohc:lang-changed", onLangChanged);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("ohc:lang-changed", onLangChanged);
+    };
   }, []);
 
   async function toggleMobileLanguage() {
@@ -315,12 +330,68 @@ export function WorkspaceHeader({
     return () => window.removeEventListener(TOUR_EVENTS.SELECT_NAV_GROUP, handleSelectGroup);
   }, [visibleGroups]);
 
+  // Global Cmd/Ctrl+K shortcut for floating glass search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Debounced live patient search for authorized staff
+  useEffect(() => {
+    if (!searchOpen || !canAccessPatientRegistry) return;
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      const t = window.setTimeout(() => setPatientResults([]), 0);
+      return () => window.clearTimeout(t);
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setSearchingPatients(true);
+      try {
+        const res = await fetch(`/api/patients/search?q=${encodeURIComponent(q)}`, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          results?: Array<{ id: string; full_name: string; patient_number: string; phone?: string | null }>;
+        };
+        if (!cancelled && Array.isArray(data.results)) {
+          setPatientResults(data.results.slice(0, 6));
+        }
+      } catch {
+        // Ignore transient errors
+      } finally {
+        if (!cancelled) setSearchingPatients(false);
+      }
+    }, 240);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchOpen, searchQuery, canAccessPatientRegistry]);
+
+  const allQuickLinks = Array.from(
+    new Map(
+      visibleGroups
+        .flatMap((g) => g.items)
+        .concat([{ key: "settings", label: "Profile & Settings", href: routes.settings, icon: Settings, visible: true }])
+        .map((item) => [item.href, item]),
+    ).values(),
+  );
+  const filteredLinks = searchQuery.trim()
+    ? allQuickLinks.filter((item) => item.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    : allQuickLinks.slice(0, 8);
+
   const fullName = `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim() || profile.email || "User";
 
   return (
     <>
       <InactivityGuard />
-      <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-md print:hidden">
+      <header className="glass-nav sticky top-0 z-40 print:hidden">
         {/* Tier 1: Primary Navigation Bar */}
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2.5 px-4 sm:px-6">
           <div className="flex shrink-0 items-center gap-2.5">
@@ -340,19 +411,39 @@ export function WorkspaceHeader({
                   type="button"
                   onClick={() => setSelectedGroupId(group.id)}
                   className={cn(
-                    "inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-2.5 text-xs font-bold whitespace-nowrap transition-all xl:px-3",
-                    isActive
-                      ? "bg-berry text-white shadow-xs"
-                      : "text-muted hover:bg-soft hover:text-berry",
+                    "relative inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-2.5 text-xs font-bold whitespace-nowrap transition-colors xl:px-3",
+                    isActive ? "text-white" : "text-muted hover:bg-white/70 hover:text-berry",
                   )}
                 >
-                  {group.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="workspace-nav-group-pill"
+                      transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-full bg-berry shadow-soft"
+                    />
+                  )}
+                  <span className="relative z-10">{group.label}</span>
                 </button>
               );
             })}
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search workspace and patients"
+              title="Quick Search (Ctrl+K)"
+              className="glass-pill inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink transition-all hover:border-berry/35 hover:text-berry xl:px-3"
+            >
+              <Search className="size-3.5 text-berry" aria-hidden="true" />
+              <span className="hidden md:inline">Search</span>
+              <kbd className="hidden rounded bg-blush/80 px-1.5 py-0.5 text-[10px] font-bold text-berry xl:inline">
+                ⌘K
+              </kbd>
+            </button>
+
             <GlobalCallAndNotificationBar currentUserId={profile.id} />
 
             <button
@@ -361,21 +452,22 @@ export function WorkspaceHeader({
               onClick={() => dispatchTourEvent(TOUR_EVENTS.OPEN_HELP)}
               aria-label="Take a Tour and Help"
               title="Help & Guided Tutorials"
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-berry/25 bg-soft px-2.5 text-xs font-bold text-berry transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:px-3"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-berry/25 bg-soft/90 px-2.5 text-xs font-bold text-berry transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:px-3"
             >
               <Compass className="size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Take a Tour</span>
             </button>
 
-            <div
-              title={fullName}
-              className="hidden items-center gap-1.5 rounded-full border border-line bg-warm p-1 md:flex xl:pr-2.5"
+            <Link
+              href={routes.settings}
+              title={`${fullName} · Profile & Settings`}
+              className="glass-pill hidden items-center gap-1.5 rounded-full p-1 transition-all hover:border-berry/35 md:flex xl:pr-2.5"
             >
               <span className="inline-flex size-6 items-center justify-center rounded-full bg-blush text-[11px] font-extrabold text-berry">
                 {getInitials(profile)}
               </span>
               <span className="hidden max-w-24 truncate text-xs font-semibold text-ink xl:inline">{fullName}</span>
-            </div>
+            </Link>
 
             <form action={signOutAction} className="hidden lg:block">
               <button
@@ -486,15 +578,19 @@ export function WorkspaceHeader({
               ))}
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <Link
+                  href={routes.settings}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-w-0 items-center gap-2.5 rounded-2xl p-1 transition-colors hover:bg-soft"
+                >
                   <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-blush text-xs font-extrabold text-berry">
                     {getInitials(profile)}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-xs font-bold text-ink">{fullName}</p>
-                    <p className="truncate text-[11px] text-muted">{ROLE_LABELS[profile.role]}</p>
+                    <p className="truncate text-[11px] text-muted">{ROLE_LABELS[profile.role]} · Settings</p>
                   </div>
-                </div>
+                </Link>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -534,6 +630,87 @@ export function WorkspaceHeader({
           )}
         </AnimatePresence>
       </header>
+
+      <GlassModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        title="Quick Search"
+        subtitle="Jump to any healthcare module or search registered patients."
+        maxWidthClass="max-w-lg"
+      >
+        <div className="space-y-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-berry" aria-hidden="true" />
+            <input
+              type="search"
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={
+                canAccessPatientRegistry
+                  ? "Search modules, or type a patient name / ID..."
+                  : "Search modules (appointments, telehealth, records...)"
+              }
+              className="h-11 w-full rounded-2xl border border-line bg-white/90 pr-4 pl-10 text-sm text-ink outline-none focus:border-berry"
+            />
+          </div>
+
+          {canAccessPatientRegistry && searchQuery.trim().length >= 2 && (
+            <div>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+                Patients {searchingPatients ? "(Searching...)" : ""}
+              </p>
+              {searchingPatients ? (
+                <div className="flex items-center gap-2 py-2 text-xs text-muted">
+                  <Loader2 className="size-3.5 animate-spin text-berry" /> Searching patient registry...
+                </div>
+              ) : patientResults.length === 0 ? (
+                <p className="py-1 text-xs text-muted">No matching patients found.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {patientResults.map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/patients/${p.id}`}
+                      onClick={() => setSearchOpen(false)}
+                      className="flex items-center justify-between rounded-2xl border border-line/80 bg-white/80 px-3.5 py-2.5 text-xs transition-colors hover:border-berry/35 hover:bg-soft"
+                    >
+                      <span className="font-bold text-ink">{p.full_name}</span>
+                      <span className="font-mono text-[11px] text-berry">{p.patient_number}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div>
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">Workspace Modules</p>
+            {filteredLinks.length === 0 ? (
+              <p className="py-2 text-xs text-muted">No matching modules found.</p>
+            ) : (
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {filteredLinks.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setSearchOpen(false)}
+                      className="flex items-center gap-2.5 rounded-2xl border border-line/80 bg-white/80 px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-berry/35 hover:bg-soft hover:text-berry"
+                    >
+                      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-xl bg-blush text-berry">
+                        <Icon className="size-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </GlassModal>
     </>
   );
 }

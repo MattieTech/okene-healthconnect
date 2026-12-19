@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { AlertTriangle, CalendarHeart, HeartHandshake, Lock, ShieldCheck } from "lucide-react";
 import type { FacilitySummary } from "@/lib/appointments/types";
 import {
@@ -28,6 +29,9 @@ function EpisodeActionsPanel({ ep, todayIso }: { ep: ANCEpisodeItem; todayIso: s
 
   return (
     <div className="mt-4 space-y-3 border-t border-line pt-3">
+      <ActionToastFeedback state={visitState} successTitle="ANC Visit Recorded" />
+      <ActionToastFeedback state={delState} successTitle="Delivery Recorded" />
+      <ActionToastFeedback state={pncState} successTitle="Postnatal Visit Recorded" />
       <div className="flex flex-wrap gap-2">
         {ep.status === "active" && (
           <button
@@ -185,6 +189,8 @@ export function MaternalCareWorkspace({
 
   return (
     <div data-tour="maternal-workspace" className="space-y-6">
+      <ActionToastFeedback state={regState} successTitle="Pregnancy Registered" />
+      <ActionToastFeedback state={fpState} successTitle="Family Planning Recorded" />
       {/* KPIs */}
       {episodesData && (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">

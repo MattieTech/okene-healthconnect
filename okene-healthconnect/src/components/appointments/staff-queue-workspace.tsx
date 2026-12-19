@@ -34,6 +34,7 @@ import type {
   StaffQueueBoardResponse,
 } from "@/lib/appointments/types";
 import type { PatientListItem } from "@/lib/patients/types";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 
 const PRIORITY_BADGE_STYLES: Record<string, string> = {
   emergency: "bg-berry text-white",
@@ -58,6 +59,9 @@ function AppointmentRowActions({
 
   return (
     <div className="space-y-2">
+      <ActionToastFeedback state={triageState} successTitle="Triage Updated" />
+      <ActionToastFeedback state={reschedState} successTitle="Appointment Rescheduled" />
+      <ActionToastFeedback state={cancelState} successTitle="Appointment Cancelled" />
       <div className="flex flex-wrap items-center gap-2">
         {(apt.status === "scheduled" || apt.status === "missed") && (
           <form action={checkInAppointmentAction}>
@@ -227,6 +231,8 @@ export function StaffQueueWorkspace({
 
   return (
     <div className="space-y-6">
+      <ActionToastFeedback state={bookState} successTitle="Appointment Created" />
+      <ActionToastFeedback state={sweepState} successTitle="Queue Sweep Complete" />
       {/* Live Queue Operational KPIs */}
       {stats && (
         <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">

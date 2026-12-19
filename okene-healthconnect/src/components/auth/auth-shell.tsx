@@ -91,7 +91,7 @@ export function AuthShell({
       {/* Right authentication form panel */}
       <div className="flex min-h-dvh flex-col bg-warm">
         {/* Mobile header */}
-        <header className="flex items-center justify-between border-b border-line/80 bg-white/95 px-5 py-3.5 lg:hidden">
+        <header className="glass-nav flex items-center justify-between px-5 py-3.5 lg:hidden">
           <Logo />
           <Link
             href={routes.home}
@@ -139,7 +139,7 @@ export function AuthShell({
             </p>
           </div>
 
-          <div className="mt-7">{children}</div>
+          <div className="glass-panel-strong mt-7 rounded-3xl p-5 sm:p-6">{children}</div>
 
           {footerSlot && <div className="mt-7">{footerSlot}</div>}
         </main>

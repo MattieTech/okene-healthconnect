@@ -122,3 +122,56 @@ class Stage9LatencyAndConcurrencyTests(TransactionTestCase):
         for status_code, elapsed_ms in results:
             self.assertEqual(status_code, 200)
             self.assertLess(elapsed_ms, 2000.0)
+
+
+class ProfileSettingsAndDeactivationTests(TransactionTestCase):
+    def setUp(self):
+        call_command("seed_okene_demo", verbosity=0)
+
+    def test_profile_self_update_and_password_verification(self):
+        patient = User.objects.get(email="patient@demo.okenehealth.ng")
+        client = APIClient()
+        client.force_authenticate(user=patient)
+
+        res = client.patch(
+            "/api/v1/auth/me/",
+            {"first_name": "AminaUpdated", "last_name": "Suleiman"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["user"]["first_name"], "AminaUpdated")
+        patient.refresh_from_db()
+        self.assertEqual(patient.first_name, "AminaUpdated")
+
+        bad_pw = client.post(
+            "/api/v1/auth/password-update/",
+            {"current_password": "WrongPassword!", "password": "NewSecurePassword123!"},
+            format="json",
+        )
+        self.assertEqual(bad_pw.status_code, 400)
+
+        good_pw = client.post(
+            "/api/v1/auth/password-update/",
+            {"current_password": "OkeneHealth2026!", "password": "NewSecurePassword123!"},
+            format="json",
+        )
+        self.assertEqual(good_pw.status_code, 200)
+
+    def test_deactivated_user_jwt_rejected_immediately(self):
+        from authentication.views import issue_tokens_for_user
+
+        nurse = User.objects.get(email="nurse@demo.okenehealth.ng")
+        tokens = issue_tokens_for_user(nurse)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+
+        ok_res = client.get("/api/v1/auth/me/")
+        self.assertEqual(ok_res.status_code, 200)
+
+        # Deactivate user and verify existing JWT is rejected immediately
+        nurse.is_active = False
+        nurse.save(update_fields=["is_active"])
+
+        rejected_res = client.get("/api/v1/auth/me/")
+        self.assertEqual(rejected_res.status_code, 401)
+

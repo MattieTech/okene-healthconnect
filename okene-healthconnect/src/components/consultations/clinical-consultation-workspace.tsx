@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { Activity, AlertTriangle, ChevronDown, ChevronUp, HeartPulse, Pill, Stethoscope } from "lucide-react";
 import type { AppointmentItem } from "@/lib/appointments/types";
 import {
@@ -48,6 +49,8 @@ export function ClinicalConsultationWorkspace({
 
   return (
     <div className="space-y-6">
+      <ActionToastFeedback state={vitalState} successTitle="Vital Signs Recorded" />
+      <ActionToastFeedback state={consultState} successTitle="Consultation Saved" />
       {/* 1. Triage Vital Signs Capture (Nurses/Midwives & Clinicians) */}
       <section data-tour="consultations-workspace" className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

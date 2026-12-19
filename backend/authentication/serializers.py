@@ -289,3 +289,30 @@ class GuidedTourProgressSerializer(serializers.Serializer):
     )
     current_step = serializers.IntegerField(min_value=0, max_value=100, required=False, default=0)
     total_steps = serializers.IntegerField(min_value=0, max_value=100, required=False)
+
+
+class ProfileSelfUpdateSerializer(serializers.Serializer):
+    first_name = serializers.CharField(max_length=80, required=False)
+    last_name = serializers.CharField(max_length=80, required=False)
+    email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
+    phone = serializers.CharField(max_length=30, required=False, allow_blank=True, allow_null=True)
+
+    def validate_first_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("First name cannot be blank.")
+        return cleaned
+
+    def validate_last_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Last name cannot be blank.")
+        return cleaned
+
+    def validate_phone(self, value: str | None) -> str | None:
+        if value is None or not str(value).strip():
+            return None
+        normalized = normalize_nigerian_phone(str(value))
+        if not normalized:
+            raise serializers.ValidationError("Please enter a valid Nigerian phone number (e.g. 0803 100 0000).")
+        return normalized

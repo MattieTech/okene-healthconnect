@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { AlertTriangle, CheckCircle2, PackagePlus, Pill, ShieldAlert, TrendingDown } from "lucide-react";
 import {
   adjustStockAction,
@@ -27,7 +28,8 @@ function DispenseLineControl({
   const [state, action, pending] = useActionState<PharmacyActionState, FormData>(dispenseItemAction, { status: "idle" });
 
   return (
-    <div className="rounded-xl border border-line bg-white p-3 text-xs">
+    <div className="glass-panel rounded-xl p-3 text-xs">
+      <ActionToastFeedback state={state} successTitle="Medication Dispensed" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-bold text-ink">{item.drug_name}</p>
@@ -103,6 +105,8 @@ export function PharmacyWorkspace({
 
   return (
     <div data-tour="pharmacy-workspace" className="space-y-6">
+      <ActionToastFeedback state={rxState} successTitle="Stock Received" />
+      <ActionToastFeedback state={adjState} successTitle="Stock Adjusted" />
       {/* KPIs */}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <a

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { ArrowRight, CheckCircle2, FileCheck2, Printer, Send, ShieldCheck, X } from "lucide-react";
 import type { FacilitySummary } from "@/lib/appointments/types";
 import {
@@ -62,6 +63,7 @@ function CounterReferralPanel({
 
   return (
     <div className="mt-3">
+      <ActionToastFeedback state={state} successTitle="Counter-Referral Saved" />
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -191,6 +193,7 @@ export function ReferralsWorkspace({
 
   return (
     <div className="space-y-6">
+      <ActionToastFeedback state={createState} successTitle="Referral Created" />
       <div className="grid gap-4 sm:grid-cols-3 print:hidden">
         <button
           type="button"

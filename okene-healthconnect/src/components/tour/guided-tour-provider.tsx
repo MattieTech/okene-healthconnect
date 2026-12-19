@@ -131,9 +131,11 @@ export function GuidedTourProvider({ profile }: { profile: UserProfileSummary })
 
   // Sync if profile prop updates
   useEffect(() => {
-    if (profile.guidedTourProgress) {
-      setProgressMap(profile.guidedTourProgress);
-    }
+    if (!profile.guidedTourProgress) return;
+    const timer = window.setTimeout(() => {
+      setProgressMap(profile.guidedTourProgress!);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [profile.guidedTourProgress]);
 
   // Auto-launch Welcome Modal for first-time users on protected workspace routes
@@ -204,10 +206,12 @@ export function GuidedTourProvider({ profile }: { profile: UserProfileSummary })
   // Resolve target element, handle cross-page navigation, navGroup switching, & smooth auto-scroll
   useEffect(() => {
     if (!tourActive || !currentStep) {
-      setTargetRect(null);
-      setIsNavigating(false);
       activeElementRef.current = null;
-      return;
+      const resetTimer = window.setTimeout(() => {
+        setTargetRect(null);
+        setIsNavigating(false);
+      }, 0);
+      return () => window.clearTimeout(resetTimer);
     }
 
     let cancelled = false;
@@ -215,11 +219,13 @@ export function GuidedTourProvider({ profile }: { profile: UserProfileSummary })
     let scrollTimer: number | undefined;
 
     if (currentStep.route && pathname !== currentStep.route) {
-      setIsNavigating(true);
-      setTargetRect(null);
       activeElementRef.current = null;
+      const navTimer = window.setTimeout(() => {
+        setIsNavigating(true);
+        setTargetRect(null);
+      }, 0);
       router.push(currentStep.route);
-      return;
+      return () => window.clearTimeout(navTimer);
     }
 
     if (currentStep.navGroup) {

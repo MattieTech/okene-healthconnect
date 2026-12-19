@@ -169,7 +169,7 @@ export function PatientSimpleDashboard({
         <Reveal>
           <section
             data-tour="patient-welcome-card"
-            className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
+            className="glass-panel-strong rounded-3xl p-5 sm:p-7"
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -231,14 +231,14 @@ export function PatientSimpleDashboard({
             </a>
             <a
               href={`tel:${healthCentrePhone.replace(/\s+/g, "")}`}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-bold text-ink shadow-xs transition-colors hover:border-berry/40 hover:text-berry"
+              className="glass-pill inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-ink transition-colors hover:border-berry/40 hover:text-berry"
             >
               <Phone className="size-4 shrink-0 text-berry" aria-hidden="true" />
               <span>Call Health Centre</span>
             </a>
             <a
               href="#patient-help"
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-bold text-ink shadow-xs transition-colors hover:border-berry/40 hover:text-berry"
+              className="glass-pill inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-ink transition-colors hover:border-berry/40 hover:text-berry"
             >
               <HelpCircle className="size-4 shrink-0 text-berry" aria-hidden="true" />
               <span>Help &amp; Support</span>

@@ -86,8 +86,8 @@ async function AuthenticatedHeaderActions() {
  */
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-50 px-3 pt-3 sm:px-5 lg:border-b lg:border-line/70 lg:bg-warm/85 lg:px-0 lg:pt-0 lg:backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 rounded-2xl border border-white bg-white/95 pr-2 pl-3 shadow-soft sm:pl-4 lg:h-[4.5rem] lg:rounded-none lg:border-0 lg:bg-transparent lg:px-8 lg:shadow-none">
+    <header className="sticky top-0 z-50 px-3 pt-3 sm:px-5 lg:border-b lg:border-line/70 lg:bg-warm/75 lg:px-0 lg:pt-0 lg:backdrop-blur-xl">
+      <div className="glass-panel-strong mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 rounded-2xl pr-2 pl-3 sm:pl-4 lg:h-[4.5rem] lg:rounded-none lg:border-0 lg:bg-transparent lg:px-8 lg:shadow-none lg:backdrop-blur-none">
         <Logo />
 
         <DesktopNav />

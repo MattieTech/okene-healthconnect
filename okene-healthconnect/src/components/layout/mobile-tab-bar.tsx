@@ -65,7 +65,7 @@ export function MobileTabBar({
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden"
+      className="glass-nav fixed inset-x-0 bottom-0 z-40 border-t border-line/80 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
     >
       <ul className="mx-auto grid h-[4.25rem] max-w-md grid-cols-5">
         {tabs.map(({ label, href, icon: Icon, matchPrefixes }) => {

@@ -7,6 +7,7 @@ import { ACCESS_TOKEN_COOKIE, getBackendApiBaseUrl } from "@/lib/api/config";
 export type TelehealthActionState = {
   status: "idle" | "success" | "error";
   message?: string;
+  sessionId?: string;
 };
 
 function getStr(formData: FormData, key: string): string {
@@ -50,7 +51,11 @@ export async function startTelehealthSessionAction(
       };
     }
     revalidatePath("/telehealth");
-    return { status: "success", message: `Remote consultation ${String(payload?.visit_number ?? "")} started.` };
+    return {
+      status: "success",
+      message: `Remote consultation ${String(payload?.visit_number ?? "")} started.`,
+      sessionId: typeof payload?.id === "string" ? payload.id : undefined,
+    };
   } catch {
     return { status: "error", message: "Backend API server unreachable." };
   }

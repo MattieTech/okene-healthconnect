@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { AlertTriangle, Baby, CheckCircle2, Ruler, Syringe } from "lucide-react";
 import {
   administerVaccineAction,
@@ -30,7 +31,8 @@ function VaccineDoseRow({
   const [state, action, pending] = useActionState<ImmunisationActionState, FormData>(administerVaccineAction, { status: "idle" });
 
   return (
-    <div className="rounded-xl border border-line bg-white p-3 text-xs">
+    <div className="glass-panel rounded-xl p-3 text-xs">
+      <ActionToastFeedback state={state} successTitle="Vaccine Recorded" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-bold text-ink">{rec.vaccine_name}</span>
@@ -97,7 +99,8 @@ function DefaulterTaskCard({ task, canResolve }: { task: DefaulterTaskItem; canR
   const [state, action, pending] = useActionState<ImmunisationActionState, FormData>(resolveDefaulterTaskAction, { status: "idle" });
 
   return (
-    <div className="rounded-2xl border border-line bg-warm p-4 text-xs">
+    <div className="glass-panel rounded-2xl p-4 text-xs">
+      <ActionToastFeedback state={state} successTitle="Defaulter Task Updated" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-mono font-bold text-berry">{task.patient_number}</span>
@@ -183,6 +186,9 @@ export function ChildHealthWorkspace({
 
   return (
     <div className="space-y-6">
+      <ActionToastFeedback state={regState} successTitle="Child Registered" />
+      <ActionToastFeedback state={growthState} successTitle="Growth Recorded" />
+      <ActionToastFeedback state={sweepState} successTitle="Defaulter Sweep Complete" />
       {/* Summary KPIs */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <a

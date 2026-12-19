@@ -4,6 +4,7 @@ import { siteConfig } from "@/config/site";
 import { PwaServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { GlobalGuidedTour } from "@/components/tour/global-guided-tour";
+import { ToastProvider } from "@/components/ui/toast-provider";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -71,8 +72,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <MotionProvider>
-          {children}
-          <GlobalGuidedTour />
+          <ToastProvider>
+            {children}
+            <GlobalGuidedTour />
+          </ToastProvider>
         </MotionProvider>
         <PwaServiceWorkerRegistrar />
       </body>

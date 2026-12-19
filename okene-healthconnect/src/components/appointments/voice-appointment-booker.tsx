@@ -15,6 +15,7 @@ import { siteConfig } from "@/config/site";
 import { bookAppointmentAction, type AppointmentActionState } from "@/lib/appointments/actions";
 import type { FacilitySummary, ServiceCatalogueItem } from "@/lib/appointments/types";
 import type { PatientEhrRecord } from "@/lib/patients/types";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 
 type SpeechRecognitionAlternativeLike = { transcript: string };
 type SpeechRecognitionResultLike = { isFinal: boolean; 0: SpeechRecognitionAlternativeLike };
@@ -167,10 +168,12 @@ export function VoiceAppointmentBooker({
 
   useEffect(() => {
     const win = window as WindowWithSpeech;
-    if (!win.SpeechRecognition && !win.webkitSpeechRecognition) {
-      setSpeechSupported(false);
-    }
+    const timer =
+      !win.SpeechRecognition && !win.webkitSpeechRecognition
+        ? window.setTimeout(() => setSpeechSupported(false), 0)
+        : undefined;
     return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
       recognitionRef.current?.stop();
     };
   }, []);
@@ -254,6 +257,7 @@ export function VoiceAppointmentBooker({
 
   return (
     <div className="space-y-6">
+      <ActionToastFeedback state={bookState} successTitle="Voice Appointment Booked" />
       {/* Microphone Interface */}
       <div className="flex flex-col items-center rounded-3xl border border-line bg-warm/70 px-5 py-7 text-center sm:px-8">
         <button

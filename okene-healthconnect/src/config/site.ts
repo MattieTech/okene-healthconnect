@@ -74,6 +74,7 @@ export const routes = {
   auditLogs: "/audit-logs",
   telehealth: "/telehealth",
   staffAccounts: "/staff-accounts",
+  settings: "/settings",
   waitingRoom: "/waiting-room",
 } as const;
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { CalendarPlus, CheckCircle2, ClipboardCheck, Home, ShieldCheck } from "lucide-react";
 import {
   completeOutreachAction,
@@ -39,6 +40,7 @@ function OutreachCompletePanel({ item }: { item: CommunityOutreachItem }) {
 
   return (
     <div className="mt-2">
+      <ActionToastFeedback state={state} successTitle="Outreach Updated" />
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -144,6 +146,9 @@ export function CommunityWorkspace({
 
   return (
     <div data-tour="community-workspace" className="space-y-6">
+      <ActionToastFeedback state={hhState} successTitle="Household Registered" />
+      <ActionToastFeedback state={visitState} successTitle="Home Visit Logged" />
+      <ActionToastFeedback state={outState} successTitle="Outreach Scheduled" />
       <div className="grid gap-4 sm:grid-cols-4">
         <a
           href="#household-visits"

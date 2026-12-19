@@ -103,7 +103,7 @@ export async function RoleWorkspaceShell({
         <Reveal>
           <section
             data-tour="staff-welcome-card"
-            className="rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-6"
+            className="glass-panel-strong rounded-3xl p-5 sm:p-6"
           >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4 max-w-2xl">

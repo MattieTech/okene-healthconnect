@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import { AlertTriangle, CheckCircle2, FlaskConical, Microscope, ShieldCheck } from "lucide-react";
 import {
   createLabRequestAction,
@@ -73,6 +74,7 @@ function LabResultPanel({ item }: { item: LabRequestItem }) {
 
   return (
     <div className="mt-3">
+      <ActionToastFeedback state={state} successTitle="Lab Result Recorded" />
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -189,6 +191,7 @@ export function LabWorkspace({
 
   return (
     <div data-tour="lab-workspace" className="space-y-6">
+      <ActionToastFeedback state={requestState} successTitle="Lab Request Created" />
       <div className="grid gap-4 sm:grid-cols-3">
         <button
           type="button"

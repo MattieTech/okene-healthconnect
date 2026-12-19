@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { ActionToastFeedback } from "@/components/ui/toast-provider";
 import {
   Activity,
   BarChart3,
@@ -54,7 +55,8 @@ function AlertReviewCard({
   const [state, action, pending] = useActionState(reviewAlertAction, { status: "idle" });
 
   return (
-    <article className="rounded-2xl border border-line bg-warm/60 p-4 text-xs">
+    <article className="glass-panel rounded-2xl p-4 text-xs">
+      <ActionToastFeedback state={state} successTitle="Alert Reviewed" />
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -152,7 +154,8 @@ function RuleConfigRow({ rule }: { rule: RecommendationRuleItem }) {
   const entries = Object.entries(values);
 
   return (
-    <form action={action} className="rounded-2xl border border-line bg-warm/50 p-4 text-xs">
+    <form action={action} className="glass-panel rounded-2xl p-4 text-xs">
+      <ActionToastFeedback state={state} successTitle="Rule Updated" />
       <input type="hidden" name="rule_code" value={rule.code} />
       <input type="hidden" name="threshold_json" value={JSON.stringify(values)} />
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -230,7 +233,8 @@ function FollowUpTaskRow({
   const [state, action, pending] = useActionState(updateFollowUpAction, { status: "idle" });
 
   return (
-    <article className="rounded-2xl border border-line bg-warm/60 p-4 text-xs">
+    <article className="glass-panel rounded-2xl p-4 text-xs">
+      <ActionToastFeedback state={state} successTitle="Alert Reviewed" />
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -352,6 +356,8 @@ export function AnalyticsWorkspace({
 
   return (
     <div data-tour="analytics-workspace" className="space-y-6">
+      <ActionToastFeedback state={evalState} successTitle="Rule Sweep Complete" />
+      <ActionToastFeedback state={createFuState} successTitle="Follow-Up Created" />
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

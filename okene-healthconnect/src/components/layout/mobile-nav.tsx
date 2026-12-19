@@ -84,7 +84,7 @@ export function MobileNav({ isAuthenticated = false, dashboardHref = routes.logi
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.98 }}
               transition={{ duration: prefersReduced ? 0 : 0.32, ease: EASE_CALM }}
-              className="fixed inset-x-3 top-[5.25rem] rounded-2xl border border-line bg-white px-5 pt-2 pb-5 shadow-lift sm:inset-x-5"
+              className="glass-panel-strong fixed inset-x-3 top-[5.25rem] rounded-3xl px-5 pt-2 pb-5 sm:inset-x-5"
             >
               {isAuthenticated && userName && (
                 <div className="mb-2 flex items-center justify-between border-b border-line/70 py-2.5 text-xs">
