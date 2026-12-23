@@ -3,7 +3,7 @@
 import { Suspense, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { usePathname } from "next/navigation";
-import { EASE_CALM } from "@/components/motion/motion-config";
+import { EASE_CINEMATIC } from "@/components/motion/motion-config";
 
 function PageTransitionInner({ children, className }: { children: ReactNode; className?: string }) {
   const pathname = usePathname();
@@ -17,10 +17,10 @@ function PageTransitionInner({ children, className }: { children: ReactNode; cla
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={pathname}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: 0.42, ease: EASE_CALM }}
+        initial={{ opacity: 0, y: 12, scale: 0.992, filter: "blur(4px)" }}
+        animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+        exit={{ opacity: 0, y: -8, scale: 0.996, filter: "blur(2px)" }}
+        transition={{ duration: 0.38, ease: EASE_CINEMATIC }}
         className={className}
       >
         {children}
@@ -30,9 +30,9 @@ function PageTransitionInner({ children, className }: { children: ReactNode; cla
 }
 
 /**
- * Consistent, lightweight route transition wrapper.
- * Fast enough (220ms) that clinical and booking workflows are never delayed,
- * and wrapped in Suspense so Next.js 16 Cache Components prerendering never blocks.
+ * Application-wide cinematic route transition wrapper.
+ * Combines directional transform, subtle scale depth, and soft blur reveal
+ * without delaying clinical or booking workflows.
  */
 export function PageTransition({ children, className }: { children: ReactNode; className?: string }) {
   return (

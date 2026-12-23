@@ -7,7 +7,6 @@ import {
   BookOpen,
   Building2,
   CalendarClock,
-  CheckCircle2,
   FlaskConical,
   Home,
   Microscope,
@@ -24,7 +23,8 @@ import {
 } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace/workspace-header";
 import { ButtonLink } from "@/components/ui/button";
-import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/scroll-reveal";
+import { AnimatedLoaderRing, AnimatedPulseIcon, AnimatedShieldIcon } from "@/components/motion/animated-icons";
+import { AnimatedCounter, Reveal, StaggerGroup, StaggerItem } from "@/components/motion/scroll-reveal";
 import { Icon3D } from "@/components/motion/icon-3d";
 import { routes } from "@/config/site";
 import {
@@ -100,7 +100,7 @@ export async function RoleWorkspaceShell({
           </div>
         )}
 
-        <Reveal>
+        <Reveal direction="scale" blur>
           <section
             data-tour="staff-welcome-card"
             className="glass-panel-strong rounded-3xl p-5 sm:p-6"
@@ -192,10 +192,14 @@ export async function RoleWorkspaceShell({
                         <p className="text-[11px] font-semibold tracking-wide text-muted uppercase group-hover:text-berry">
                           {metric.label}
                         </p>
-                        <Activity className="size-3.5 text-accent" aria-hidden="true" />
+                        <AnimatedPulseIcon className="size-4 text-accent" />
                       </div>
                       <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-ink tabular-nums">
-                        {metric.value}
+                        {typeof metric.value === "number" ? (
+                          <AnimatedCounter value={metric.value} />
+                        ) : (
+                          metric.value
+                        )}
                       </p>
                       <p className="mt-0.5 flex items-center justify-between gap-1 text-[11px] text-muted">
                         <span className="truncate">{metric.hint}</span>
@@ -206,10 +210,14 @@ export async function RoleWorkspaceShell({
                     <div className="rounded-2xl border border-line bg-warm p-4">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{metric.label}</p>
-                        <Activity className="size-3.5 text-accent" aria-hidden="true" />
+                        <AnimatedPulseIcon className="size-4 text-accent" />
                       </div>
                       <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-ink tabular-nums">
-                        {metric.value}
+                        {typeof metric.value === "number" ? (
+                          <AnimatedCounter value={metric.value} />
+                        ) : (
+                          metric.value
+                        )}
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-muted">{metric.hint}</p>
                     </div>
@@ -282,6 +290,7 @@ export async function RoleWorkspaceShell({
         )}
 
         {overview?.audit_integrity && (
+          <Reveal direction="left">
           <Link
             href={routes.auditLogs}
             data-tour="staff-audit-banner"
@@ -290,7 +299,7 @@ export async function RoleWorkspaceShell({
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3.5">
                 <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-                  <CheckCircle2 className="size-5" aria-hidden="true" />
+                  <AnimatedShieldIcon className="size-5" />
                 </span>
                 <div>
                   <h2 className="text-base font-bold text-ink group-hover:text-berry">
@@ -311,17 +320,20 @@ export async function RoleWorkspaceShell({
               </span>
             </div>
           </Link>
+          </Reveal>
         )}
 
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-extrabold tracking-tight text-ink">Care &amp; Operations Directory</h2>
-              <p className="text-xs text-muted">Quick access to clinical services and facility tools for your role.</p>
+          <Reveal direction="bottom">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-extrabold tracking-tight text-ink">Care &amp; Operations Directory</h2>
+                <p className="text-xs text-muted">Quick access to clinical services and facility tools for your role.</p>
+              </div>
             </div>
-          </div>
+          </Reveal>
 
-          <div data-tour="staff-directory-grid" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          <StaggerGroup data-tour="staff-directory-grid" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3" stagger={0.045}>
             {[
               {
                 show: canManageStaff,
@@ -437,14 +449,15 @@ export async function RoleWorkspaceShell({
               },
             ]
               .filter((item) => item.show)
-              .map((item) => {
+              .map((item, idx) => {
                 const Icon = item.icon;
+                const dir = idx % 3 === 0 ? "left" : idx % 3 === 2 ? "right" : "bottom";
                 return (
+                  <StaggerItem key={item.href} direction={dir}>
                   <Link
-                    key={item.href}
                     href={item.href}
                     data-tour={`dir-card-${item.href}`}
-                    className="group flex items-start gap-3 rounded-2xl border border-line bg-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-soft"
+                    className="group flex h-full items-start gap-3 rounded-2xl border border-line bg-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-berry/35 hover:shadow-soft"
                   >
                     <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-blush text-berry transition-colors group-hover:bg-berry group-hover:text-white">
                       <Icon className="size-5" aria-hidden="true" />
@@ -460,9 +473,10 @@ export async function RoleWorkspaceShell({
                       <p className="mt-1 text-xs leading-relaxed text-muted">{item.desc}</p>
                     </div>
                   </Link>
+                  </StaggerItem>
                 );
               })}
-          </div>
+          </StaggerGroup>
         </section>
       </main>
     </div>
@@ -472,14 +486,22 @@ export async function RoleWorkspaceShell({
 export function WorkspaceLoadingFallback() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-warm px-5">
-      <div className="w-full max-w-2xl animate-pulse rounded-3xl border border-line bg-white p-8 shadow-soft">
-        <div className="h-5 w-44 rounded-full bg-blush" />
-        <div className="mt-4 h-8 w-72 rounded-lg bg-soft" />
+      <div className="glass-panel-strong w-full max-w-2xl rounded-3xl p-8 shadow-soft">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex size-9 items-center justify-center rounded-full bg-blush text-berry">
+            <AnimatedLoaderRing className="size-4" />
+          </span>
+          <div className="space-y-1.5">
+            <div className="h-4 w-44 animate-pulse rounded-full bg-blush" />
+            <div className="h-3 w-28 animate-pulse rounded-full bg-soft" />
+          </div>
+        </div>
+        <div className="mt-6 h-8 w-72 animate-pulse rounded-xl bg-soft" />
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="h-24 rounded-2xl bg-soft" />
-          <div className="h-24 rounded-2xl bg-soft" />
-          <div className="h-24 rounded-2xl bg-soft" />
-          <div className="h-24 rounded-2xl bg-soft" />
+          <div className="h-24 animate-pulse rounded-2xl bg-soft" />
+          <div className="h-24 animate-pulse rounded-2xl bg-soft" />
+          <div className="h-24 animate-pulse rounded-2xl bg-soft" />
+          <div className="h-24 animate-pulse rounded-2xl bg-soft" />
         </div>
       </div>
     </div>

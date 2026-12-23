@@ -33,7 +33,8 @@ import {
 } from "lucide-react";
 import { InactivityGuard } from "@/components/auth/inactivity-guard";
 import { Logo } from "@/components/brand/logo";
-import { DURATION, EASE_CALM, SPRING_GENTLE } from "@/components/motion/motion-config";
+import { FuturisticHamburger } from "@/components/layout/hamburger-button";
+import { EASE_CINEMATIC, SPRING_GENTLE } from "@/components/motion/motion-config";
 import { GlobalCallAndNotificationBar } from "@/components/telehealth/global-call-and-notification-bar";
 import { GlassModal } from "@/components/ui/glass";
 import { routes } from "@/config/site";
@@ -481,32 +482,13 @@ export function WorkspaceHeader({
               </button>
             </form>
 
-            <button
-              type="button"
+            <FuturisticHamburger
               data-tour="mobile-menu-button"
+              open={mobileOpen}
               onClick={() => setMobileOpen((prev) => !prev)}
-              aria-expanded={mobileOpen}
-              aria-label={mobileOpen ? "Close workspace menu" : "Open workspace menu"}
-              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-line bg-white text-ink transition-colors duration-200 hover:border-berry/30 hover:bg-soft hover:text-berry active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
-            >
-              <span className="relative flex size-5 flex-col items-center justify-center" aria-hidden="true">
-                <motion.span
-                  className="absolute h-[2px] w-4 rounded-full bg-current"
-                  animate={mobileOpen ? { rotate: 45, y: 0 } : { rotate: 0, y: -5 }}
-                  transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
-                />
-                <motion.span
-                  className="absolute h-[2px] w-4 rounded-full bg-current"
-                  animate={mobileOpen ? { opacity: 0, scaleX: 0.35 } : { opacity: 1, scaleX: 1 }}
-                  transition={prefersReduced ? { duration: 0 } : { duration: DURATION.fast, ease: EASE_CALM }}
-                />
-                <motion.span
-                  className="absolute h-[2px] w-4 rounded-full bg-current"
-                  animate={mobileOpen ? { rotate: -45, y: 0 } : { rotate: 0, y: 5 }}
-                  transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
-                />
-              </span>
-            </button>
+              label={mobileOpen ? "Close workspace menu" : "Open workspace menu"}
+              className="lg:hidden"
+            />
           </div>
         </div>
 
@@ -544,15 +526,24 @@ export function WorkspaceHeader({
         <AnimatePresence>
           {mobileOpen && (
             <motion.div
-              initial={prefersReduced ? { opacity: 1 } : { opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-              transition={prefersReduced ? { duration: 0 } : { duration: 0.24, ease: EASE_CALM }}
-              className="overflow-hidden border-t border-line bg-white lg:hidden"
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0, height: 0, filter: "blur(4px)" }}
+              animate={{ opacity: 1, height: "auto", filter: "blur(0px)" }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0, filter: "blur(3px)" }}
+              transition={prefersReduced ? { duration: 0 } : { duration: 0.42, ease: EASE_CINEMATIC }}
+              className="overflow-hidden border-t border-line bg-white/95 backdrop-blur-xl lg:hidden"
             >
               <div className="space-y-4 px-5 py-4">
-              {visibleGroups.map((group) => (
-                <div key={group.id}>
+              {visibleGroups.map((group, groupIdx) => (
+                <motion.div
+                  key={group.id}
+                  initial={prefersReduced ? false : { opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: prefersReduced ? 0 : 0.32,
+                    delay: prefersReduced ? 0 : 0.05 + groupIdx * 0.055,
+                    ease: EASE_CINEMATIC,
+                  }}
+                >
                   <p className="text-[11px] font-bold uppercase tracking-wider text-muted">{group.label}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {group.items.map((item) => {
@@ -564,8 +555,8 @@ export function WorkspaceHeader({
                           href={item.href}
                           onClick={() => setMobileOpen(false)}
                           className={cn(
-                            "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold",
-                            isActive ? "bg-blush text-berry" : "border border-line bg-warm text-ink",
+                            "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
+                            isActive ? "bg-blush text-berry" : "border border-line bg-warm text-ink hover:border-berry/30 hover:text-berry",
                           )}
                         >
                           <Icon className="size-3.5" aria-hidden="true" />
@@ -574,7 +565,7 @@ export function WorkspaceHeader({
                       );
                     })}
                   </div>
-                </div>
+                </motion.div>
               ))}
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">

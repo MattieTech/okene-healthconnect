@@ -44,17 +44,21 @@ export async function GET() {
     return NextResponse.json({ detail: "Not authenticated." }, { status: 401 });
   }
 
-  const upstream = await fetch(`${getBackendApiBaseUrl()}/auth/guided-tour/`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-    },
-    cache: "no-store",
-  });
+  try {
+    const upstream = await fetch(`${getBackendApiBaseUrl()}/auth/guided-tour/`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
 
-  const payload = await upstream.json().catch(() => ({}));
-  return attachRefreshedCookie(NextResponse.json(payload, { status: upstream.status }), refreshed);
+    const payload = await upstream.json().catch(() => ({}));
+    return attachRefreshedCookie(NextResponse.json(payload, { status: upstream.status }), refreshed);
+  } catch {
+    return NextResponse.json({ detail: "Guided tour service unavailable." }, { status: 502 });
+  }
 }
 
 async function handleWrite(method: "POST" | "PATCH", request: NextRequest) {
@@ -70,19 +74,23 @@ async function handleWrite(method: "POST" | "PATCH", request: NextRequest) {
     body = {};
   }
 
-  const upstream = await fetch(`${getBackendApiBaseUrl()}/auth/guided-tour/`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
+  try {
+    const upstream = await fetch(`${getBackendApiBaseUrl()}/auth/guided-tour/`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
 
-  const payload = await upstream.json().catch(() => ({}));
-  return attachRefreshedCookie(NextResponse.json(payload, { status: upstream.status }), refreshed);
+    const payload = await upstream.json().catch(() => ({}));
+    return attachRefreshedCookie(NextResponse.json(payload, { status: upstream.status }), refreshed);
+  } catch {
+    return NextResponse.json({ detail: "Guided tour service unavailable." }, { status: 502 });
+  }
 }
 
 export async function POST(request: NextRequest) {

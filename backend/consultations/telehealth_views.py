@@ -484,9 +484,22 @@ class TelehealthAttachmentDownloadView(APIView):
             return Response({"detail": "Attachment not found."}, status=status.HTTP_404_NOT_FOUND)
 
         as_download = request.query_params.get("download") == "1"
-        content_type = msg.attachment_mime or "application/octet-stream"
-        filename = (msg.attachment_name or "attachment").replace('"', "")
-        disp_type = "attachment" if as_download else "inline"
+        content_type = (msg.attachment_mime or "application/octet-stream").split(";")[0].strip().lower()
+        safe_inline_types = {
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "image/gif",
+            "application/pdf",
+        }
+        allow_inline = (
+            content_type in safe_inline_types
+            or content_type.startswith("audio/")
+            or content_type.startswith("video/")
+        )
+        filename = (msg.attachment_name or "attachment").replace('"', "").replace("\r", "").replace("\n", "").replace("\\", "_")
+        force_attachment = as_download or not allow_inline
+        disp_type = "attachment" if force_attachment else "inline"
 
         if msg.attachment_bytes:
             resp = HttpResponse(bytes(msg.attachment_bytes), content_type=content_type)
@@ -495,7 +508,7 @@ class TelehealthAttachmentDownloadView(APIView):
             resp = FileResponse(
                 msg.attachment_file.open("rb"),
                 content_type=content_type,
-                as_attachment=as_download,
+                as_attachment=force_attachment,
                 filename=filename,
             )
         resp["X-Content-Type-Options"] = "nosniff"

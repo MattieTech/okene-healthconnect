@@ -62,9 +62,10 @@ export function Services() {
         </Reveal>
 
         <StaggerGroup className="-mx-5 mt-10 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-3 [scrollbar-width:none] sm:mx-0 sm:mt-12 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:mt-14 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
-          {services.map(({ icon3d, title, description, href, linkLabel }) => (
+          {services.map(({ icon3d, title, description, href, linkLabel }, idx) => (
             <StaggerItem
               key={title}
+              direction={idx % 2 === 0 ? "bottom" : "scale"}
               className="group flex w-[78%] max-w-[18rem] shrink-0 snap-start flex-col rounded-2xl border border-line bg-white p-6 transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1 hover:border-accent/35 hover:shadow-lift sm:w-auto sm:max-w-none sm:p-7"
             >
               <div className="inline-flex size-16 items-center justify-center rounded-2xl bg-soft/80 p-2 transition-colors duration-200 group-hover:bg-blush/60">

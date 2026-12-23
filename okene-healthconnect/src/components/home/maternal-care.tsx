@@ -46,7 +46,7 @@ export function MaternalCare() {
         </ParallaxLayer>
 
         <div>
-          <Reveal>
+          <Reveal direction="right" blur>
             <SectionHeading
               id="maternal-title"
               eyebrow="For mothers and children"
@@ -63,6 +63,7 @@ export function MaternalCare() {
             {items.map(({ icon: Icon, title, text }) => (
               <StaggerItem
                 key={title}
+                direction="right"
                 className="flex gap-4 rounded-xl px-3 py-3 transition-colors duration-200 hover:bg-white/75 sm:-mx-3"
               >
                 <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-accent shadow-soft">

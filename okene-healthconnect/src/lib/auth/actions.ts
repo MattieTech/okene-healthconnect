@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { routes } from "@/config/site";
 import { ACCESS_TOKEN_COOKIE, getBackendApiBaseUrl, REFRESH_TOKEN_COOKIE } from "@/lib/api/config";
 import { isStaffRole, isUserRole, resolvePostLoginDestination, type UserRole } from "@/lib/auth/roles";
-import { getCurrentAuthenticatedProfile } from "@/lib/auth/server";
 import type { AuthActionState } from "@/lib/auth/state";
 import {
   isValidEmail,
@@ -315,15 +314,27 @@ export async function requestPasswordRecoveryAction(
   };
 }
 
-/** Update password (`/reset-password`). */
+/** Verify 6-digit OTP and reset password (`/reset-password`). */
 export async function updatePasswordAction(
   _prevState: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  const identifier = getString(formData, "identifier");
+  const otpCode = getString(formData, "otpCode");
   const password = getString(formData, "password");
   const confirmPassword = getString(formData, "confirmPassword");
+  const values = { identifier };
 
   const fieldErrors: Record<string, string> = {};
+  const parsed = parseEmailOrPhone(identifier);
+  if (parsed.kind === "invalid") {
+    fieldErrors.identifier = parsed.message;
+  }
+
+  if (!/^\d{6}$/.test(otpCode)) {
+    fieldErrors.otpCode = "Enter the 6-digit verification code sent to you.";
+  }
+
   const passwordErr = validatePasswordStrength(password);
   if (passwordErr) fieldErrors.password = passwordErr;
 
@@ -334,43 +345,44 @@ export async function updatePasswordAction(
   }
 
   if (Object.keys(fieldErrors).length > 0) {
-    return { status: "error", fieldErrors };
-  }
-
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE)?.value ?? "";
-  if (!accessToken) {
-    return {
-      status: "error",
-      message: "Your recovery session has expired. Please sign in or request a fresh recovery link.",
-    };
+    return { status: "error", fieldErrors, values };
   }
 
   let response: Response;
   try {
-    response = await fetch(`${getBackendApiBaseUrl()}/auth/password-update/`, {
+    response = await fetch(`${getBackendApiBaseUrl()}/auth/password-recovery/verify/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
         Accept: "application/json",
       },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({
+        identifier: parsed.kind === "invalid" ? identifier : parsed.value,
+        otp_code: otpCode,
+        new_password: password,
+      }),
       cache: "no-store",
     });
   } catch {
-    return { status: "error", message: BACKEND_OFFLINE_MESSAGE };
+    return { status: "error", message: BACKEND_OFFLINE_MESSAGE, values };
   }
 
+  const payload = (await response.json().catch(() => null)) as AuthApiPayload | null;
   if (!response.ok) {
     return {
       status: "error",
-      message: "Unable to update your password right now. Please try again.",
+      message: extractApiErrorMessage(
+        payload,
+        "Invalid or expired verification code. Please check your code or request a new one.",
+      ),
+      values,
     };
   }
 
-  const profile = await getCurrentAuthenticatedProfile();
-  redirect(resolvePostLoginDestination(profile?.role ?? "patient", null, false));
+  return {
+    status: "success",
+    message: "Your password has been reset successfully. You can now sign in with your new password.",
+  };
 }
 
 /** Patient post-registration onboarding (`/patient/onboarding`). */

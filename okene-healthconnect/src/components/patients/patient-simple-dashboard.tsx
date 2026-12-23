@@ -20,6 +20,7 @@ import {
   Thermometer,
   UserCog,
 } from "lucide-react";
+import { AnimatedPulseIcon } from "@/components/motion/animated-icons";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/scroll-reveal";
 import { TourTriggerButton } from "@/components/tour/tour-trigger-button";
 import { WorkspaceHeader } from "@/components/workspace/workspace-header";
@@ -166,7 +167,7 @@ export function PatientSimpleDashboard({
 
       <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-5 sm:px-8 sm:py-7">
         {/* 1. Patient Greeting & Basic Information */}
-        <Reveal>
+        <Reveal direction="scale" blur>
           <section
             data-tour="patient-welcome-card"
             className="glass-panel-strong rounded-3xl p-5 sm:p-7"
@@ -268,7 +269,7 @@ export function PatientSimpleDashboard({
           </section>
         )}
 
-        <Reveal delay={0.03}>
+        <Reveal direction="left" delay={0.03}>
           <section
             data-tour="patient-vitals-section"
             aria-labelledby="patient-vitals-heading"
@@ -276,7 +277,9 @@ export function PatientSimpleDashboard({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <HeartPulse className="size-6 text-berry" aria-hidden="true" />
+                <span className="inline-flex size-9 items-center justify-center rounded-xl bg-blush text-berry">
+                  <AnimatedPulseIcon className="size-5" />
+                </span>
                 <div>
                   <h2 id="patient-vitals-heading" className="text-lg font-extrabold text-ink sm:text-xl">
                     Your Vital Signs
@@ -298,23 +301,23 @@ export function PatientSimpleDashboard({
             </div>
 
             {latestVitals ? (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <StaggerGroup className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" stagger={0.05}>
                 {vitalCards.map((v) => {
                   const Icon = v.icon;
                   return (
-                    <div
+                    <StaggerItem
                       key={v.label}
-                      className="rounded-2xl border border-line bg-warm p-3.5 sm:p-4"
+                      className="rounded-2xl border border-line bg-warm p-3.5 transition-colors hover:border-berry/30 sm:p-4"
                     >
                       <Icon className={`size-5 ${v.iconClass}`} aria-hidden="true" />
                       <p className="mt-2 text-base font-extrabold text-ink sm:text-lg">
                         {v.value ?? <span className="text-sm font-medium text-muted">Not recorded</span>}
                       </p>
                       <p className="mt-0.5 text-xs font-medium text-muted">{v.label}</p>
-                    </div>
+                    </StaggerItem>
                   );
                 })}
-              </div>
+              </StaggerGroup>
             ) : (
               <div className="mt-4 rounded-2xl border border-line bg-warm p-4 text-sm text-muted">
                 No vital signs recorded yet. Your blood pressure, temperature, heart rate, and weight will appear here after your clinic visit.

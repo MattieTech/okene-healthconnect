@@ -8,10 +8,12 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, CheckCircle2, Info, Loader2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { AnimatedLoaderRing, AnimatedSuccessCheck } from "@/components/motion/animated-icons";
 import { EASE_CALM, SPRING_GENTLE } from "@/components/motion/motion-config";
 
 export type ToastTone = "success" | "error" | "info" | "loading";
@@ -82,32 +84,32 @@ const TONE_STYLES: Record<
     container: string;
     iconWrap: string;
     title: string;
-    Icon: typeof CheckCircle2;
+    Icon: ComponentType<{ className?: string }>;
   }
 > = {
   success: {
-    container: "border-emerald-200/90 bg-white/90 text-ink",
+    container: "border-emerald-200/90 bg-white/95 text-ink",
     iconWrap: "bg-emerald-500/15 text-emerald-700",
     title: "text-emerald-900",
-    Icon: CheckCircle2,
+    Icon: AnimatedSuccessCheck,
   },
   error: {
-    container: "border-rose-200/90 bg-white/90 text-ink",
+    container: "border-rose-200/90 bg-white/95 text-ink",
     iconWrap: "bg-rose-500/15 text-rose-700",
     title: "text-rose-900",
     Icon: AlertCircle,
   },
   info: {
-    container: "border-line bg-white/90 text-ink",
+    container: "border-line bg-white/95 text-ink",
     iconWrap: "bg-blush text-berry",
     title: "text-berry",
     Icon: Info,
   },
   loading: {
-    container: "border-line bg-white/90 text-ink",
+    container: "border-line bg-white/95 text-ink",
     iconWrap: "bg-blush text-berry",
     title: "text-berry",
-    Icon: Loader2,
+    Icon: AnimatedLoaderRing,
   },
 };
 

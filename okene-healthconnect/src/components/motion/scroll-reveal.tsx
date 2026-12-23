@@ -1,9 +1,23 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useRef } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
-import { DURATION, EASE_CALM, VIEWPORT_ONCE } from "@/components/motion/motion-config";
+import { useEffect, useRef, useState } from "react";
+import {
+  animate,
+  motion,
+  useInView,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
+import {
+  DURATION,
+  EASE_CINEMATIC,
+  getDirectionalOffset,
+  VIEWPORT_ONCE,
+  type RevealDirection,
+} from "@/components/motion/motion-config";
 import { cn } from "@/lib/utils";
 
 type RevealProps = {
@@ -12,23 +26,55 @@ type RevealProps = {
   delay?: number;
   y?: number;
   scale?: number;
+  direction?: RevealDirection;
+  distance?: number;
+  blur?: boolean;
 };
 
 /**
- * Subtle viewport-triggered reveal using transform + opacity only.
+ * Directional, GPU-accelerated viewport-triggered reveal.
+ * Supports bottom, left, right, and depth-scale entrances with optional subtle blur.
  */
-export function Reveal({ children, className, delay = 0, y = 18, scale = 1 }: RevealProps) {
+export function Reveal({
+  children,
+  className,
+  delay = 0,
+  y,
+  scale,
+  direction = "bottom",
+  distance = 22,
+  blur = false,
+}: RevealProps) {
   const prefersReduced = useReducedMotion();
+  const offset = getDirectionalOffset(direction, distance);
+  const initialY = y !== undefined ? y : offset.y;
+  const initialScale = scale !== undefined ? scale : offset.scale;
 
   return (
     <motion.div
-      initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y, scale }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      initial={
+        prefersReduced
+          ? { opacity: 1 }
+          : {
+              opacity: 0,
+              x: offset.x,
+              y: initialY,
+              scale: initialScale,
+              ...(blur ? { filter: "blur(5px)" } : {}),
+            }
+      }
+      whileInView={{
+        opacity: 1,
+        x: 0,
+        y: 0,
+        scale: 1,
+        ...(blur ? { filter: "blur(0px)" } : {}),
+      }}
       viewport={VIEWPORT_ONCE}
       transition={{
         duration: DURATION.base,
         delay,
-        ease: EASE_CALM,
+        ease: EASE_CINEMATIC,
       }}
       className={className}
     >
@@ -44,7 +90,12 @@ type StaggerGroupProps = {
   delayChildren?: number;
 };
 
-export function StaggerGroup({ children, className, stagger = 0.065, delayChildren = 0.04 }: StaggerGroupProps) {
+export function StaggerGroup({
+  children,
+  className,
+  stagger = 0.065,
+  delayChildren = 0.04,
+}: StaggerGroupProps) {
   const prefersReduced = useReducedMotion();
 
   return (
@@ -71,24 +122,34 @@ export function StaggerGroup({ children, className, stagger = 0.065, delayChildr
 export function StaggerItem({
   children,
   className,
-  y = 16,
+  y,
+  direction = "bottom",
+  distance = 18,
 }: {
   children: ReactNode;
   className?: string;
   y?: number;
+  direction?: RevealDirection;
+  distance?: number;
 }) {
   const prefersReduced = useReducedMotion();
+  const offset = getDirectionalOffset(direction, distance);
+  const initialY = y !== undefined ? y : offset.y;
 
   return (
     <motion.div
       variants={{
-        hidden: prefersReduced ? { opacity: 1 } : { opacity: 0, y },
+        hidden: prefersReduced
+          ? { opacity: 1 }
+          : { opacity: 0, x: offset.x, y: initialY, scale: offset.scale },
         visible: {
           opacity: 1,
+          x: 0,
           y: 0,
+          scale: 1,
           transition: {
             duration: DURATION.base,
-            ease: EASE_CALM,
+            ease: EASE_CINEMATIC,
           },
         },
       }}
@@ -96,6 +157,47 @@ export function StaggerItem({
     >
       {children}
     </motion.div>
+  );
+}
+
+/**
+ * Progressive numeric counter for KPI cards and dashboard statistics.
+ * Animates once on viewport entry and respects `prefers-reduced-motion`.
+ */
+export function AnimatedCounter({
+  value,
+  suffix = "",
+  prefix = "",
+  className,
+}: {
+  value: number;
+  suffix?: string;
+  prefix?: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, amount: 0.4 });
+  const prefersReduced = useReducedMotion();
+  const [display, setDisplay] = useState<number>(value);
+
+  useEffect(() => {
+    if (!inView || prefersReduced) return;
+    const controls = animate(0, value, {
+      duration: 0.85,
+      ease: EASE_CINEMATIC,
+      onUpdate: (latest) => setDisplay(Math.round(latest)),
+    });
+    return () => controls.stop();
+  }, [inView, value, prefersReduced]);
+
+  const shown = prefersReduced || !inView ? value : display;
+
+  return (
+    <span ref={ref} className={className}>
+      {prefix}
+      {shown.toLocaleString()}
+      {suffix}
+    </span>
   );
 }
 

@@ -52,8 +52,16 @@ export function ForgotPasswordForm({ supabaseConfigured }: { supabaseConfigured:
           For security, recovery links expire after a short period. If nothing arrives within a few minutes, check your
           spam folder or confirm the email/phone linked to your profile.
         </p>
-        <div className="mt-6">
-          <ButtonLink href={routes.login} variant="accent" size="md" className="w-full rounded-xl">
+        <div className="mt-6 flex flex-col gap-2.5">
+          <ButtonLink
+            href={`${routes.resetPassword}?identifier=${encodeURIComponent(identifier.trim())}`}
+            variant="primary"
+            size="md"
+            className="w-full rounded-xl"
+          >
+            Enter 6-Digit Reset Code
+          </ButtonLink>
+          <ButtonLink href={routes.login} variant="secondary" size="md" className="w-full rounded-xl">
             Return to Sign In
           </ButtonLink>
         </div>

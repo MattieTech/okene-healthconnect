@@ -31,6 +31,9 @@ async function handleProxy(
 ): Promise<NextResponse> {
   try {
     const { path } = await context.params;
+    if ((path ?? []).some((seg) => seg === "." || seg === ".." || seg.includes("/") || seg.includes("\\"))) {
+      return NextResponse.json({ detail: "Invalid telehealth path." }, { status: 400 });
+    }
     const store = await cookies();
     let token = store.get(ACCESS_TOKEN_COOKIE)?.value ?? "";
     const refresh = store.get(REFRESH_TOKEN_COOKIE)?.value ?? "";

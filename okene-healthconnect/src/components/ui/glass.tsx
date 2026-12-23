@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
-import { DURATION, EASE_CALM, SPRING_GENTLE } from "@/components/motion/motion-config";
+import { DURATION, EASE_CALM, EASE_CINEMATIC, SPRING_GENTLE } from "@/components/motion/motion-config";
 import { cn } from "@/lib/utils";
 
 type GlassCardProps = {
@@ -88,17 +88,29 @@ export function GlassModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: prefersReduced ? 0 : 0.24, ease: EASE_CALM }}
-            className="fixed inset-0 bg-ink/30 backdrop-blur-sm"
+            transition={{ duration: prefersReduced ? 0 : 0.28, ease: EASE_CINEMATIC }}
+            className="fixed inset-0 bg-ink/35 backdrop-blur-md"
           />
 
           <motion.div
-            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.97 }}
-            transition={prefersReduced ? { duration: 0 } : SPRING_GENTLE}
+            initial={
+              prefersReduced
+                ? { opacity: 1 }
+                : { opacity: 0, y: 18, scale: 0.96, filter: "blur(6px)" }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+            exit={
+              prefersReduced
+                ? { opacity: 0 }
+                : { opacity: 0, y: 12, scale: 0.97, filter: "blur(4px)" }
+            }
+            transition={
+              prefersReduced
+                ? { duration: 0 }
+                : { duration: 0.36, ease: EASE_CINEMATIC }
+            }
             className={cn(
-              "glass-panel-strong relative z-10 max-h-[88dvh] w-full overflow-y-auto rounded-[1.75rem] p-5 sm:p-6",
+              "glass-panel-strong relative z-10 max-h-[88dvh] w-full overflow-y-auto rounded-[1.75rem] p-5 shadow-lift sm:p-6",
               maxWidthClass,
             )}
           >

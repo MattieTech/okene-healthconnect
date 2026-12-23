@@ -549,6 +549,8 @@ class PasswordRecoveryVerifyOtpView(APIView):
     """POST /api/v1/auth/password-recovery/verify/ — Verify 6-digit OTP and reset password."""
 
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_recovery"
 
     def post(self, request):
         identifier = str(request.data.get("identifier", "")).strip()
@@ -627,7 +629,7 @@ class UpdatePasswordView(APIView):
         current_password = request.data.get("current_password")
         new_password = str(request.data.get("password", ""))
         user: User = request.user
-        if current_password is not None and not user.check_password(str(current_password)):
+        if not current_password or not user.check_password(str(current_password)):
             return Response(
                 {"detail": "Your current password is incorrect."},
                 status=status.HTTP_400_BAD_REQUEST,

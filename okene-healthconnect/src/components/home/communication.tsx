@@ -23,7 +23,7 @@ export function Communication() {
     <section id="communication" aria-labelledby="communication-title" className="bg-white py-14 sm:py-24 lg:py-28">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-x-16 lg:gap-y-10">
         <div className="min-w-0 lg:col-span-6 lg:row-start-1 lg:self-end">
-          <Reveal>
+          <Reveal direction="left" blur>
             <SectionHeading
               id="communication-title"
               eyebrow="Stay connected"
@@ -34,10 +34,12 @@ export function Communication() {
         </div>
 
         <div className="relative min-w-0 lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1 lg:self-center">
-          <div aria-hidden="true" className="absolute inset-x-6 top-10 bottom-10 rounded-[2rem] bg-soft max-sm:hidden sm:inset-x-16 lg:inset-x-10" />
-          <div className="relative sm:py-8">
-            <MessagePreview />
-          </div>
+          <Reveal direction="right" delay={0.08}>
+            <div aria-hidden="true" className="absolute inset-x-6 top-10 bottom-10 rounded-[2rem] bg-soft max-sm:hidden sm:inset-x-16 lg:inset-x-10" />
+            <div className="relative sm:py-8">
+              <MessagePreview />
+            </div>
+          </Reveal>
         </div>
 
         <div className="min-w-0 lg:col-span-6 lg:row-start-2">

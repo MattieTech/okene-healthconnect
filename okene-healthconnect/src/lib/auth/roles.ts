@@ -202,6 +202,8 @@ export const PROTECTED_ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/analytics", allowedRoles: ANALYTICS_ROLES, loginPath: routes.staffLogin },
   { prefix: "/telehealth", allowedRoles: TELEHEALTH_ROLES, loginPath: routes.login },
   { prefix: "/staff-accounts", allowedRoles: STAFF_MANAGEMENT_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/audit-logs", allowedRoles: STAFF_MANAGEMENT_ROLES, loginPath: routes.staffLogin },
+  { prefix: "/settings", allowedRoles: USER_ROLES, loginPath: routes.login },
   { prefix: "/disease-management", allowedRoles: DISEASE_REGISTER_ROLES, loginPath: routes.staffLogin },
   { prefix: "/patient", allowedRoles: ["patient"], loginPath: routes.login },
   { prefix: "/doctor", allowedRoles: ["clinician"], loginPath: routes.staffLogin },

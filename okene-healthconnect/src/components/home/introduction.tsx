@@ -27,13 +27,13 @@ export function Introduction() {
     <section id="about" aria-labelledby="about-title" className="bg-white py-14 sm:py-24 lg:py-28">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:gap-16">
         <div className="lg:sticky lg:top-28 lg:col-span-5 lg:self-start">
-          <Reveal>
+          <Reveal direction="left" blur>
             <SectionHeading id="about-title" eyebrow="About Okene HealthConnect" title="Healthcare that puts people first." />
           </Reveal>
         </div>
 
         <div className="lg:col-span-7">
-          <Reveal delay={0.05}>
+          <Reveal direction="right" delay={0.05}>
             <p className="text-lg leading-relaxed text-pretty text-ink sm:text-xl">
               Okene HealthConnect brings Primary Healthcare Centres across Okene onto one simple digital platform, so
               families can find services, book appointments and keep their health information organised.
