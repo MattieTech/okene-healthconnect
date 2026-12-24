@@ -59,7 +59,7 @@ def send_sms_message(phone: str, message: str) -> dict:
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
                 return {"delivered": 200 <= resp.status < 300, "status": "sent", "provider": "termii", "detail": "Dispatched via Termii."}
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
             logger.warning("Termii SMS dispatch failed: %s", exc)
             return {"delivered": False, "status": "failed", "provider": "termii", "detail": str(exc)}
 
@@ -91,7 +91,7 @@ def send_sms_message(phone: str, message: str) -> dict:
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
                 return {"delivered": 200 <= resp.status < 300, "status": "sent", "provider": "africastalking", "detail": "Dispatched via Africa's Talking."}
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
             logger.warning("Africa's Talking SMS dispatch failed: %s", exc)
             return {"delivered": False, "status": "failed", "provider": "africastalking", "detail": str(exc)}
 
@@ -121,7 +121,7 @@ def send_sms_message(phone: str, message: str) -> dict:
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
                 return {"delivered": 200 <= resp.status < 300, "status": "sent", "provider": "brevo_sms", "detail": "Dispatched via Brevo SMS."}
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
             logger.warning("Brevo SMS dispatch failed: %s", exc)
             return {"delivered": False, "status": "failed", "provider": "brevo_sms", "detail": str(exc)}
 
@@ -165,7 +165,7 @@ def send_email_message(email: str, subject: str, message: str) -> dict:
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
                 return {"delivered": 200 <= resp.status < 300, "status": "sent", "provider": "brevo_api", "detail": "Dispatched via Brevo Email API."}
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
             logger.warning("Brevo Email API failed: %s", exc)
             return {"delivered": False, "status": "failed", "provider": "brevo_api", "detail": str(exc)}
 

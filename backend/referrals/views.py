@@ -250,6 +250,9 @@ class CounterReferralCreateView(APIView):
         referral = get_object_or_404(
             Referral.objects.select_related("patient", "source_facility", "destination_facility"), pk=pk
         )
+        if user.facility_id and user.role != UserRole.SYSTEM_ADMIN:
+            if user.facility_id not in (referral.source_facility_id, referral.destination_facility_id):
+                raise PermissionDenied("Facility access boundary: you cannot record a counter-referral for another facility.")
         if hasattr(referral, "counter_referral"):
             raise ValidationError({"detail": "Counter-referral feedback has already been recorded."})
 

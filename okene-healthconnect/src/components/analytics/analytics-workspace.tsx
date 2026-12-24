@@ -336,13 +336,19 @@ export function AnalyticsWorkspace({
   const [evalState, evalAction, evalPending] = useActionState(evaluateRulesAction, { status: "idle" });
   const [createFuState, createFuAction, createFuPending] = useActionState(createFollowUpAction, { status: "idle" });
 
+  function safeCsvCell(raw: string | number): string {
+    const s = String(raw).replace(/"/g, '""');
+    const guarded = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${guarded}"`;
+  }
+
   function downloadCsvClient() {
     if (!report) return;
     const header = "NHMIS Code,Indicator,Period,Start Date,End Date,Value\n";
     const rows = report.nhmis_rows
       .map(
         (r) =>
-          `"${r.code}","${r.indicator.replace(/"/g, '""')}","${report.period}","${report.start_date}","${report.end_date}",${r.value}`,
+          `${safeCsvCell(r.code)},${safeCsvCell(r.indicator)},${safeCsvCell(report.period)},${safeCsvCell(report.start_date)},${safeCsvCell(report.end_date)},${r.value}`,
       )
       .join("\n");
     const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
