@@ -6,11 +6,13 @@ import {
   AlertTriangle,
   CalendarPlus,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Edit3,
+  Loader2,
   Mic,
   MicOff,
   PhoneCall,
-  RefreshCw,
   Trash2,
   Volume2,
 } from "lucide-react";
@@ -102,10 +104,18 @@ function firstApiError(payload: Record<string, unknown> | null, fallback: string
   return fallback;
 }
 
-function parseVoiceAppointment(
+function facilitySupportsService(facility: FacilitySummary | undefined, service: ServiceCatalogueItem | undefined): boolean {
+  if (!facility || !service) return true;
+  const cap = (service.requires_capability || "").trim();
+  if (!cap) return true;
+  return Boolean((facility as unknown as Record<string, unknown>)[cap]);
+}
+
+function resolveVoiceAppointment(
   text: string,
   facilities: FacilitySummary[],
   services: ServiceCatalogueItem[],
+  profiles: PatientEhrRecord[],
   todayIso: string,
 ) {
   const lower = text.toLowerCase();
@@ -113,25 +123,32 @@ function parseVoiceAppointment(
   // 1. Emergency check (never auto-diagnose; only warn for urgent red-flag phrases)
   const isUrgent = EMERGENCY_PATTERNS.some((rx) => rx.test(lower));
 
-  // 2. Facility match against DB facilities
+  // 2. Facility match against DB facilities, with automatic fallback to patient's primary PHC
   let matchedFacilityId = "";
   for (const f of facilities) {
     const tokens = [f.name, f.ward]
       .join(" ")
       .toLowerCase()
       .split(/[\s/,-]+/)
-      .filter((t) => t.length >= 4 && !["health", "centre", "center", "primary", "clinic", "post", "hospital", "okene"].includes(t));
+      .filter(
+        (t) =>
+          t.length >= 4 &&
+          !["health", "centre", "center", "primary", "clinic", "post", "hospital", "okene"].includes(t),
+      );
     if (tokens.some((tok) => lower.includes(tok))) {
       matchedFacilityId = f.id;
       break;
     }
   }
+  const resolvedFacilityId =
+    matchedFacilityId || profiles[0]?.primary_facility?.id || facilities[0]?.id || "";
+  const resolvedFacility = facilities.find((f) => f.id === resolvedFacilityId);
 
-  // 3. Date match
+  // 3. Date match, with automatic fallback to today
   let matchedDate = "";
   if (/\btomorrow\b/i.test(lower)) {
     matchedDate = addDaysIso(todayIso, 1);
-  } else if (/\btoday\b/i.test(lower)) {
+  } else if (/\btoday\b|\bnow\b/i.test(lower)) {
     matchedDate = todayIso;
   } else if (/\bnext week\b/i.test(lower)) {
     matchedDate = addDaysIso(todayIso, 7);
@@ -146,32 +163,43 @@ function parseVoiceAppointment(
       }
     }
   }
+  const resolvedDate = matchedDate || todayIso;
 
-  // 4. Service category match against DB services
+  // 4. Service category match (English + common Nigerian/Pidgin health phrases), fallback to Outpatient
+  const findByCategory = (cat: string) => {
+    const item = services.find((s) => s.category === cat);
+    return item && facilitySupportsService(resolvedFacility, item) ? item.id : "";
+  };
+
   let matchedServiceId = "";
-  const findByCategory = (cat: string) => services.find((s) => s.category === cat)?.id ?? "";
-  if (/antenatal|pregnant|pregnancy|anc|baby bump/i.test(lower)) {
+  if (/antenatal|pregnant|pregnancy|anc|baby bump|belle/i.test(lower)) {
     matchedServiceId = findByCategory("anc");
-  } else if (/postnatal|after birth|newborn/i.test(lower)) {
+  } else if (/postnatal|after birth|newborn|just born/i.test(lower)) {
     matchedServiceId = findByCategory("pnc");
-  } else if (/immunisation|immunization|vaccine|vaccination|child|polio|pentavalent/i.test(lower)) {
+  } else if (/immunisation|immunization|vaccine|vaccination|child|pikin|polio|pentavalent|inject/i.test(lower)) {
     matchedServiceId = findByCategory("immunisation");
   } else if (/family planning|contraceptive/i.test(lower)) {
     matchedServiceId = findByCategory("family_planning");
-  } else if (/blood pressure|hypertension|diabetes|sugar|chronic|asthma/i.test(lower)) {
+  } else if (/blood pressure|hypertension|bp|diabetes|sugar|chronic|asthma/i.test(lower)) {
     matchedServiceId = findByCategory("chronic_care");
   } else if (/lab|blood test|malaria test|test/i.test(lower)) {
     matchedServiceId = findByCategory("laboratory");
-  } else if (text.trim().length > 0) {
-    matchedServiceId = findByCategory("outpatient") || services[0]?.id || "";
   }
+
+  const fallbackOutpatient =
+    findByCategory("outpatient") ||
+    services.find((s) => facilitySupportsService(resolvedFacility, s))?.id ||
+    services[0]?.id ||
+    "";
+
+  const resolvedServiceId = matchedServiceId || fallbackOutpatient;
 
   return {
     isUrgent,
-    facilityId: matchedFacilityId,
-    serviceId: matchedServiceId,
-    scheduledDate: matchedDate,
-    reason: text.trim(),
+    facilityId: resolvedFacilityId,
+    serviceId: resolvedServiceId,
+    scheduledDate: resolvedDate,
+    reason: text.trim() || "Voice booking — listen to patient audio recording",
   };
 }
 
@@ -195,17 +223,18 @@ export function VoiceAppointmentBooker({
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [transcript, setTranscript] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
-  const [hasReviewed, setHasReviewed] = useState(false);
+  const [showDetailsEditor, setShowDetailsEditor] = useState(false);
 
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioMime, setAudioMime] = useState("audio/webm");
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
 
+  const defaults = resolveVoiceAppointment("", facilities, services, profiles, todayIso);
   const [patientId, setPatientId] = useState(profiles[0]?.id ?? "");
-  const [facilityId, setFacilityId] = useState(profiles[0]?.primary_facility?.id ?? "");
-  const [serviceId, setServiceId] = useState("");
-  const [scheduledDate, setScheduledDate] = useState("");
+  const [facilityId, setFacilityId] = useState(defaults.facilityId);
+  const [serviceId, setServiceId] = useState(defaults.serviceId);
+  const [scheduledDate, setScheduledDate] = useState(defaults.scheduledDate);
   const [reason, setReason] = useState("");
   const [isUrgent, setIsUrgent] = useState(false);
 
@@ -262,14 +291,73 @@ export function VoiceAppointmentBooker({
     });
   }
 
-  function applyInterpretation(text: string, hasAudio = Boolean(audioBlob)) {
-    const parsed = parseVoiceAppointment(text, facilities, services, todayIso);
-    setIsUrgent(parsed.isUrgent);
-    if (parsed.facilityId) setFacilityId(parsed.facilityId);
-    if (parsed.serviceId) setServiceId(parsed.serviceId);
-    if (parsed.scheduledDate) setScheduledDate(parsed.scheduledDate);
-    if (parsed.reason) setReason(parsed.reason);
-    setHasReviewed(text.trim().length > 0 || hasAudio);
+  async function submitVoiceBooking(opts: {
+    blob: Blob | null;
+    mime: string;
+    duration: number | null;
+    spokenText: string;
+    targetPatientId: string;
+    targetFacilityId: string;
+    targetServiceId: string;
+    targetDate: string;
+    targetReason: string;
+  }) {
+    if (!opts.targetServiceId || !opts.targetDate) {
+      setBookState({
+        status: "error",
+        message: "No healthcare service is available right now. Please try again or contact the clinic.",
+      });
+      return;
+    }
+
+    setBookPending(true);
+    setBookState({ status: "idle" });
+
+    try {
+      const formData = new FormData();
+      formData.append("booking_channel", "patient_voice");
+      if (opts.targetPatientId) formData.append("patient_id", opts.targetPatientId);
+      if (opts.targetFacilityId) formData.append("facility_id", opts.targetFacilityId);
+      formData.append("service_id", opts.targetServiceId);
+      formData.append("scheduled_date", opts.targetDate);
+      formData.append(
+        "reason",
+        opts.targetReason.trim() || opts.spokenText.trim() || "Voice booking — listen to patient audio recording",
+      );
+      formData.append("voice_transcript", opts.spokenText.trim());
+
+      if (opts.blob) {
+        const ext = extensionForMime(opts.mime);
+        const file = new File([opts.blob], `voice-booking.${ext}`, { type: opts.mime });
+        formData.append("voice_recording", file);
+        if (opts.duration) {
+          formData.append("voice_duration_seconds", String(opts.duration));
+        }
+      }
+
+      const res = await fetch("/api/appointments/", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+
+      if (!res.ok) {
+        setBookState({ status: "error", message: firstApiError(payload, "Could not send voice booking.") });
+        return;
+      }
+
+      const tokenText =
+        typeof payload?.queue_token === "string" && payload.queue_token ? ` (Token: ${payload.queue_token})` : "";
+      setBookState({
+        status: "success",
+        message: `Voice booking sent${tokenText}. Your voice recording and details are now with the clinic.`,
+      });
+      router.refresh();
+    } catch {
+      setBookState({ status: "error", message: "Unable to reach the appointment server. Please tap Send to try again." });
+    } finally {
+      setBookPending(false);
+    }
   }
 
   async function startListening() {
@@ -328,19 +416,50 @@ export function VoiceAppointmentBooker({
 
           const finalMime = (recorder.mimeType || mimeType || "audio/webm").split(";")[0].trim();
           const blob = new Blob(chunksRef.current, { type: finalMime });
+          const spoken = transcriptRef.current.trim();
+          const detected = resolveVoiceAppointment(spoken, facilities, services, profiles, todayIso);
+
+          setIsUrgent(detected.isUrgent);
+          setFacilityId(detected.facilityId);
+          setServiceId(detected.serviceId);
+          setScheduledDate(detected.scheduledDate);
+          setReason(detected.reason);
+
           if (blob.size > 0) {
+            const dur = Math.max(1, secondsRef.current);
             setAudioBlob(blob);
             setAudioMime(finalMime);
-            const dur = Math.max(1, secondsRef.current);
             setAudioDuration(dur);
             const nextUrl = URL.createObjectURL(blob);
             setAudioPreviewUrl((prev) => {
               if (prev) URL.revokeObjectURL(prev);
               return nextUrl;
             });
-            applyInterpretation(transcriptRef.current, true);
-          } else if (transcriptRef.current.trim()) {
-            applyInterpretation(transcriptRef.current, false);
+
+            // Immediately send the voice recording + detected details without asking extra questions
+            void submitVoiceBooking({
+              blob,
+              mime: finalMime,
+              duration: dur,
+              spokenText: spoken,
+              targetPatientId: patientId,
+              targetFacilityId: detected.facilityId,
+              targetServiceId: detected.serviceId,
+              targetDate: detected.scheduledDate,
+              targetReason: detected.reason,
+            });
+          } else if (spoken) {
+            void submitVoiceBooking({
+              blob: null,
+              mime: finalMime,
+              duration: null,
+              spokenText: spoken,
+              targetPatientId: patientId,
+              targetFacilityId: detected.facilityId,
+              targetServiceId: detected.serviceId,
+              targetDate: detected.scheduledDate,
+              targetReason: detected.reason,
+            });
           }
         };
 
@@ -397,8 +516,25 @@ export function VoiceAppointmentBooker({
         rec.onend = () => {
           if (!canRecord) {
             setListening(false);
-            if (transcriptRef.current.trim()) {
-              applyInterpretation(transcriptRef.current, false);
+            const spoken = transcriptRef.current.trim();
+            if (spoken) {
+              const detected = resolveVoiceAppointment(spoken, facilities, services, profiles, todayIso);
+              setIsUrgent(detected.isUrgent);
+              setFacilityId(detected.facilityId);
+              setServiceId(detected.serviceId);
+              setScheduledDate(detected.scheduledDate);
+              setReason(detected.reason);
+              void submitVoiceBooking({
+                blob: null,
+                mime: "audio/webm",
+                duration: null,
+                spokenText: spoken,
+                targetPatientId: patientId,
+                targetFacilityId: detected.facilityId,
+                targetServiceId: detected.serviceId,
+                targetDate: detected.scheduledDate,
+                targetReason: detected.reason,
+              });
             }
           }
         };
@@ -437,95 +573,61 @@ export function VoiceAppointmentBooker({
     }
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleManualResend(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (bookPending) return;
-
-    if (!serviceId || !scheduledDate) {
-      setBookState({ status: "error", message: "Service category and appointment date are required." });
-      return;
-    }
-
-    setBookPending(true);
-    setBookState({ status: "idle" });
-
-    try {
-      const formData = new FormData();
-      formData.append("booking_channel", "patient_voice");
-      if (patientId) formData.append("patient_id", patientId);
-      if (facilityId) formData.append("facility_id", facilityId);
-      formData.append("service_id", serviceId);
-      formData.append("scheduled_date", scheduledDate);
-      formData.append("reason", reason.trim() || transcript.trim());
-      formData.append("voice_transcript", transcript.trim());
-
-      if (audioBlob) {
-        const ext = extensionForMime(audioMime);
-        const file = new File([audioBlob], `voice-booking.${ext}`, { type: audioMime });
-        formData.append("voice_recording", file);
-        if (audioDuration) {
-          formData.append("voice_duration_seconds", String(audioDuration));
-        }
-      }
-
-      const res = await fetch("/api/appointments/", {
-        method: "POST",
-        body: formData,
-      });
-      const payload = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-
-      if (!res.ok) {
-        setBookState({ status: "error", message: firstApiError(payload, "Could not book appointment.") });
-        return;
-      }
-
-      const tokenText =
-        typeof payload?.queue_token === "string" && payload.queue_token ? ` (Token: ${payload.queue_token})` : "";
-      const voiceNoteText = audioBlob ? " Voice recording and transcription sent." : "";
-      setBookState({ status: "success", message: `Appointment saved${tokenText}.${voiceNoteText}` });
-      router.refresh();
-    } catch {
-      setBookState({ status: "error", message: "Unable to reach the appointment server. Please try again." });
-    } finally {
-      setBookPending(false);
-    }
+    await submitVoiceBooking({
+      blob: audioBlob,
+      mime: audioMime,
+      duration: audioDuration,
+      spokenText: transcript,
+      targetPatientId: patientId,
+      targetFacilityId: facilityId,
+      targetServiceId: serviceId,
+      targetDate: scheduledDate,
+      targetReason: reason,
+    });
   }
 
-  const missingFields: string[] = [];
-  if (hasReviewed) {
-    if (!facilityId) missingFields.push("Health Centre");
-    if (!serviceId) missingFields.push("Healthcare Service");
-    if (!scheduledDate) missingFields.push("Appointment Date");
-  }
+  const selectedFacilityName = facilities.find((f) => f.id === facilityId)?.name ?? "Primary Health Centre";
+  const selectedServiceName = services.find((s) => s.id === serviceId)?.name ?? "Outpatient Care";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <ActionToastFeedback state={bookState} successTitle="Voice Appointment Booked" />
+
       {/* Microphone Interface */}
       <div className="flex flex-col items-center rounded-3xl border border-line bg-warm/70 px-5 py-7 text-center sm:px-8">
         <button
           type="button"
           onClick={listening ? stopListening : startListening}
-          aria-label={listening ? "Stop voice recording" : "Tap to speak your appointment request"}
-          className={`flex size-28 cursor-pointer items-center justify-center rounded-full shadow-lift transition-all duration-200 active:scale-95 sm:size-32 ${
+          disabled={bookPending}
+          aria-label={listening ? "Stop and send voice booking" : "Tap to speak your appointment request"}
+          className={`flex size-28 cursor-pointer items-center justify-center rounded-full shadow-lift transition-all duration-200 active:scale-95 disabled:opacity-60 sm:size-32 ${
             listening
               ? "animate-pulse bg-rose-600 text-white ring-8 ring-rose-200"
               : "bg-berry text-white hover:bg-berry-dark"
           }`}
         >
-          {listening ? <MicOff className="size-12" /> : <Mic className="size-12" />}
+          {bookPending ? (
+            <Loader2 className="size-12 animate-spin" />
+          ) : listening ? (
+            <MicOff className="size-12" />
+          ) : (
+            <Mic className="size-12" />
+          )}
         </button>
 
         <h3 className="mt-5 text-xl font-extrabold text-ink">
-          {listening
-            ? `Recording… ${formatDuration(recordingSeconds)} (Tap to Stop)`
-            : "Tap the Microphone & Speak Naturally"}
+          {bookPending
+            ? "Sending Your Voice Booking…"
+            : listening
+              ? `Recording… ${formatDuration(recordingSeconds)} (Tap to Stop & Send)`
+              : "Tap the Microphone & Speak in Any Language"}
         </h3>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-          Your voice recording and its transcription will both be sent to the clinic. For example:{" "}
-          <span className="font-semibold text-ink">
-            &ldquo;I want to visit Bariki Health Centre tomorrow because I have a headache.&rdquo;
-          </span>
+          Speak naturally in Ebira, Pidgin, English, or any language you prefer. As soon as you tap stop, your voice
+          recording will be sent automatically — no extra questions needed.
         </p>
 
         {!recorderSupported && (
@@ -540,8 +642,8 @@ export function VoiceAppointmentBooker({
 
         {recorderSupported && !speechSupported && (
           <div className="mt-4 max-w-md rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">
-            Your voice recording will still be captured and sent, though automatic live transcription is unavailable in
-            this browser. You can also type a short transcription below.
+            Your voice recording will be sent directly to the clinic even if automatic transcription is unavailable on
+            this browser.
           </div>
         )}
 
@@ -554,12 +656,33 @@ export function VoiceAppointmentBooker({
           </div>
         )}
 
+        {bookState.message && (
+          <div
+            role="status"
+            className={`mt-4 w-full max-w-md rounded-2xl border px-4 py-3 text-sm font-semibold ${
+              bookState.status === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-rose-200 bg-rose-50 text-rose-900"
+            }`}
+          >
+            <div className="flex items-center justify-center gap-2">
+              {bookState.status === "success" && <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />}
+              <span>{bookState.message}</span>
+            </div>
+            {bookState.status === "success" && (
+              <p className="mt-1.5 text-xs font-medium text-emerald-800">
+                Detected: {selectedServiceName} · {selectedFacilityName} · {scheduledDate}
+              </p>
+            )}
+          </div>
+        )}
+
         {audioPreviewUrl && (
           <div className="mt-5 w-full max-w-md rounded-2xl border border-berry/25 bg-white p-4 text-left shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-berry">
                 <Volume2 className="size-4" aria-hidden="true" />
-                Voice Recording Ready
+                Recorded Voice Note
                 {audioDuration ? ` (${formatDuration(audioDuration)})` : ""}
               </span>
               <button
@@ -568,39 +691,36 @@ export function VoiceAppointmentBooker({
                 className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted hover:bg-soft hover:text-rose-700"
               >
                 <Trash2 className="size-3.5" />
-                Remove
+                Clear
               </button>
             </div>
             <audio controls src={audioPreviewUrl} className="mt-2.5 w-full" />
+
+            {bookState.status === "error" && (
+              <button
+                type="button"
+                disabled={bookPending}
+                onClick={() =>
+                  void submitVoiceBooking({
+                    blob: audioBlob,
+                    mime: audioMime,
+                    duration: audioDuration,
+                    spokenText: transcript,
+                    targetPatientId: patientId,
+                    targetFacilityId: facilityId,
+                    targetServiceId: serviceId,
+                    targetDate: scheduledDate,
+                    targetReason: reason,
+                  })
+                }
+                className="mt-3 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-berry px-4 text-sm font-bold text-white hover:bg-berry-dark disabled:opacity-60"
+              >
+                <CalendarPlus className="size-4" />
+                {bookPending ? "Sending…" : "Retry Send Voice Booking"}
+              </button>
+            )}
           </div>
         )}
-      </div>
-
-      {/* Editable Transcription Box */}
-      <div className="rounded-2xl border border-line bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor="voice-transcript" className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
-            <Edit3 className="size-4 text-berry" aria-hidden="true" />
-            Voice Transcription (Sent with Your Voice Recording)
-          </label>
-          <button
-            type="button"
-            onClick={() => applyInterpretation(transcript)}
-            disabled={!transcript.trim() && !audioBlob}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3.5 text-xs font-bold text-berry hover:bg-soft disabled:opacity-50"
-          >
-            <RefreshCw className="size-3.5" />
-            Update Details from Text
-          </button>
-        </div>
-        <textarea
-          id="voice-transcript"
-          rows={3}
-          value={transcript}
-          onChange={(e) => setTranscript(e.target.value)}
-          placeholder="Your spoken words will appear here. You can also type or fix any mistakes..."
-          className="mt-2 w-full rounded-xl border border-line bg-warm p-3 text-sm text-ink focus:border-accent focus:outline-none"
-        />
       </div>
 
       {/* Emergency Warning (Never auto-diagnoses) */}
@@ -632,133 +752,128 @@ export function VoiceAppointmentBooker({
         </div>
       )}
 
-      {/* Interpreted Appointment Details for Confirmation */}
-      {hasReviewed && (
-        <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-berry/25 bg-white p-5 shadow-soft sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="inline-flex items-center gap-2 text-base font-extrabold text-ink">
-              <CheckCircle2 className="size-5 text-emerald-600" aria-hidden="true" />
-              Confirm Your Appointment Details
-            </h4>
-            {missingFields.length > 0 && (
-              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
-                Please select: {missingFields.join(", ")}
-              </span>
-            )}
-          </div>
+      {/* Live / Optional Transcription Display */}
+      {transcript && (
+        <div className="rounded-2xl border border-line bg-white p-4">
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
+            <Edit3 className="size-3.5 text-berry" aria-hidden="true" />
+            Detected Speech Transcription
+          </p>
+          <p className="mt-1.5 rounded-xl bg-warm p-3 text-sm text-ink">{transcript}</p>
+        </div>
+      )}
 
-          {bookState.message && (
-            <div
-              role="status"
-              className={`rounded-2xl border px-4 py-3 text-sm font-semibold ${
-                bookState.status === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-rose-200 bg-rose-50 text-rose-900"
-              }`}
-            >
-              {bookState.message}
-            </div>
-          )}
+      {/* Optional Override for Caregivers / Literate Users */}
+      <div className="rounded-2xl border border-line bg-white/70">
+        <button
+          type="button"
+          onClick={() => setShowDetailsEditor((v) => !v)}
+          className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-xs font-bold text-muted hover:text-berry"
+        >
+          <span>Optional: Adjust Clinic, Service, Date, or Type Message</span>
+          {showDetailsEditor ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+        </button>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {profiles.length > 0 && (
+        {showDetailsEditor && (
+          <form onSubmit={handleManualResend} className="space-y-4 border-t border-line p-4 sm:p-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {profiles.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-ink">Who is this visit for?</label>
+                  <select
+                    name="patient_id"
+                    value={patientId}
+                    onChange={(e) => setPatientId(e.target.value)}
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+                  >
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name} ({p.patient_number})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-bold text-ink">Who is this visit for? *</label>
+                <label className="block text-xs font-bold text-ink">Health Centre</label>
                 <select
-                  name="patient_id"
-                  value={patientId}
-                  onChange={(e) => setPatientId(e.target.value)}
-                  className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+                  name="facility_id"
+                  value={facilityId}
+                  onChange={(e) => setFacilityId(e.target.value)}
+                  className="mt-1 h-11 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
                 >
-                  {profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.full_name} ({p.patient_number})
+                  {facilities.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} ({f.ward})
                     </option>
                   ))}
                 </select>
               </div>
-            )}
 
-            <div>
-              <label className="block text-xs font-bold text-ink">Health Centre *</label>
-              <select
-                name="facility_id"
-                required
-                value={facilityId}
-                onChange={(e) => setFacilityId(e.target.value)}
-                className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+              <div>
+                <label className="block text-xs font-bold text-ink">Service Needed</label>
+                <select
+                  name="service_id"
+                  value={serviceId}
+                  onChange={(e) => setServiceId(e.target.value)}
+                  className="mt-1 h-11 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+                >
+                  {services.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-ink">Appointment Date</label>
+                <input
+                  type="date"
+                  name="scheduled_date"
+                  min={todayIso}
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  className="mt-1 h-11 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-ink">Transcription / Note</label>
+                <textarea
+                  rows={2}
+                  value={transcript}
+                  onChange={(e) => {
+                    setTranscript(e.target.value);
+                    setReason(e.target.value);
+                  }}
+                  placeholder="Optional text note..."
+                  className="mt-1 w-full rounded-xl border border-line bg-warm p-3 text-sm text-ink"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={onSwitchToManual}
+                className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-white px-4 text-xs font-bold text-ink hover:bg-soft"
               >
-                <option value="">Select Health Centre...</option>
-                {facilities.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} ({f.ward})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-ink">Service Needed *</label>
-              <select
-                name="service_id"
-                required
-                value={serviceId}
-                onChange={(e) => setServiceId(e.target.value)}
-                className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
+                Switch to Manual Form
+              </button>
+              <button
+                type="submit"
+                disabled={bookPending}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-berry px-5 text-xs font-bold text-white shadow-soft hover:bg-berry-dark disabled:opacity-60"
               >
-                <option value="">Select Service...</option>
-                {services.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                <CalendarPlus className="size-4" />
+                {bookPending ? "Sending…" : "Send Appointment"}
+              </button>
             </div>
-
-            <div>
-              <label className="block text-xs font-bold text-ink">Appointment Date *</label>
-              <input
-                type="date"
-                name="scheduled_date"
-                required
-                min={todayIso}
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-ink">Reason for Visit</label>
-              <input
-                name="reason"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Reason for visit"
-                className="mt-1 h-12 w-full rounded-xl border border-line bg-warm px-3 text-sm text-ink"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onSwitchToManual}
-              className="inline-flex min-h-12 cursor-pointer items-center rounded-2xl border border-line bg-white px-5 text-sm font-bold text-ink hover:bg-soft"
-            >
-              Switch to Manual Form
-            </button>
-            <button
-              type="submit"
-              disabled={bookPending}
-              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-berry px-6 text-sm font-bold text-white shadow-soft hover:bg-berry-dark disabled:opacity-60"
-            >
-              <CalendarPlus className="size-5" />
-              {bookPending ? "Sending Voice & Saving…" : "Confirm & Book Appointment"}
-            </button>
-          </div>
-        </form>
-      )}
+          </form>
+        )}
+      </div>
     </div>
   );
 }
