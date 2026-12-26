@@ -1,4 +1,5 @@
 from datetime import timedelta
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
@@ -193,3 +194,44 @@ class ModuleBSmartAppointmentAndQueueTests(TestCase):
         )
         self.assertTrue(FollowUpTask.objects.filter(patient=amina, task_type="missed_anc").exists())
         self.assertTrue(verify_audit_chain()["valid"])
+
+    def test_patient_voice_booking_stores_audio_and_transcript(self):
+        self._auth_as("patient@demo.okenehealth.ng")
+        agassa = Facility.objects.get(code="OKN-AGASSA-PHC")
+        gopd = ServiceCatalogue.objects.get(code="SRV-GOPD")
+        audio_payload = b"OggS\x00\x02dummy-voice-booking-audio-bytes"
+        audio_file = SimpleUploadedFile("voice-booking.webm", audio_payload, content_type="audio/webm")
+
+        res = self.client.post(
+            "/api/v1/appointments/",
+            {
+                "facility_id": str(agassa.id),
+                "service_id": str(gopd.id),
+                "scheduled_date": (self.today + timedelta(days=1)).isoformat(),
+                "booking_channel": "patient_voice",
+                "reason": "I have a headache since yesterday",
+                "voice_transcript": "I want to visit Agassa PHC tomorrow because I have a headache since yesterday",
+                "voice_duration_seconds": 6,
+                "voice_recording": audio_file,
+            },
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        data = res.json()
+        self.assertEqual(data["booking_channel"], "patient_voice")
+        self.assertTrue(data["has_voice_recording"])
+        self.assertEqual(data["voice_duration_seconds"], 6)
+        self.assertIn("headache since yesterday", data["voice_transcript"])
+        self.assertEqual(data["voice_recording_url"], f"/api/v1/appointments/{data['id']}/voice-recording/")
+
+        # Patient can stream their own voice recording
+        audio_res = self.client.get(data["voice_recording_url"])
+        self.assertEqual(audio_res.status_code, 200)
+        self.assertEqual(audio_res.content, audio_payload)
+        self.assertEqual(audio_res["Content-Type"], "audio/webm")
+
+        # Facility nurse can also stream the patient's voice recording
+        self._auth_as("nurse@demo.okenehealth.ng")
+        staff_audio_res = self.client.get(data["voice_recording_url"])
+        self.assertEqual(staff_audio_res.status_code, 200)
+        self.assertEqual(staff_audio_res.content, audio_payload)

@@ -52,6 +52,12 @@ export type AppointmentItem = {
   queue_token: string;
   queue_position: number | null;
   reason: string;
+  voice_transcript: string;
+  has_voice_recording: boolean;
+  voice_recording_url: string | null;
+  voice_recording_mime: string;
+  voice_recording_size: number | null;
+  voice_duration_seconds: number | null;
   status:
     | "scheduled"
     | "checked_in"

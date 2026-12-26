@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CalendarPlus, CheckCircle2, ClipboardList, Clock, Mic, RefreshCw, XCircle } from "lucide-react";
+import { AppointmentVoiceAttachment } from "@/components/appointments/appointment-voice-attachment";
 import { VoiceAppointmentBooker } from "@/components/appointments/voice-appointment-booker";
 import {
   bookAppointmentAction,
@@ -390,6 +391,7 @@ export function PatientAppointmentsView({
                     </div>
                   </div>
 
+                  <AppointmentVoiceAttachment apt={apt} />
                   <PatientAppointmentActions apt={apt} todayIso={todayIso} />
                 </motion.article>
               ))}

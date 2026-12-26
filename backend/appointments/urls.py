@@ -9,6 +9,7 @@ from .views import (
     PublicAndStaffQueueBoardView,
     RescheduleAppointmentView,
     StartConsultationView,
+    AppointmentVoiceRecordingView,
 )
 
 urlpatterns = [
@@ -21,4 +22,5 @@ urlpatterns = [
     path("<uuid:pk>/complete/", CompleteConsultationView.as_view(), name="appointment-complete"),
     path("<uuid:pk>/reschedule/", RescheduleAppointmentView.as_view(), name="appointment-reschedule"),
     path("<uuid:pk>/cancel/", CancelAppointmentView.as_view(), name="appointment-cancel"),
+    path("<uuid:pk>/voice-recording/", AppointmentVoiceRecordingView.as_view(), name="appointment-voice-recording"),
 ]

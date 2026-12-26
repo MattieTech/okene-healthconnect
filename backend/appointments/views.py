@@ -1,6 +1,9 @@
+import os
 from datetime import date
+from pathlib import Path
 from django.db import transaction
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, status
@@ -30,6 +33,10 @@ from .services import (
     queue_appointment_notification,
     queue_positions,
 )
+
+MAX_VOICE_RECORDING_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_VOICE_EXTENSIONS = {".webm", ".ogg", ".mp3", ".m4a", ".wav", ".mp4", ".aac", ".3gp"}
+ALLOWED_VOICE_MIME_PREFIXES = ("audio/", "video/webm", "video/mp4")
 
 
 def _parse_date_param(raw: str | None, fallback: date | None = None) -> date | None:
@@ -248,6 +255,32 @@ class AppointmentListAndBookView(APIView):
                 }
             )
 
+        voice_file = request.FILES.get("voice_recording")
+        voice_bytes = None
+        voice_name = ""
+        voice_mime = ""
+        voice_size = None
+        if voice_file:
+            if voice_file.size > MAX_VOICE_RECORDING_BYTES:
+                raise ValidationError({"voice_recording": "Voice recording exceeds the 10 MB maximum limit."})
+            ext = Path(voice_file.name or "").suffix.lower()
+            content_type = (voice_file.content_type or "application/octet-stream").split(";")[0].strip().lower()
+            if ext and ext not in ALLOWED_VOICE_EXTENSIONS:
+                raise ValidationError({"voice_recording": f"Unsupported audio format '{ext}'."})
+            if not (content_type.startswith(ALLOWED_VOICE_MIME_PREFIXES) or (content_type == "application/octet-stream" and ext in ALLOWED_VOICE_EXTENSIONS)):
+                raise ValidationError({"voice_recording": "Unsupported voice recording MIME type."})
+            voice_name = os.path.basename(voice_file.name or "voice-booking.webm")[:255]
+            voice_mime = content_type[:120]
+            voice_size = voice_file.size
+            voice_bytes = voice_file.read()
+            if user.role == UserRole.PATIENT and booking_channel == "patient_portal":
+                booking_channel = "patient_voice"
+
+        voice_transcript = v.get("voice_transcript", "").strip()
+        if not voice_transcript and booking_channel == "patient_voice":
+            voice_transcript = v.get("reason", "").strip()
+        voice_duration = v.get("voice_duration_seconds")
+
         with transaction.atomic():
             apt = Appointment(
                 patient=patient,
@@ -258,7 +291,13 @@ class AppointmentListAndBookView(APIView):
                 scheduled_time=v.get("scheduled_time"),
                 booking_channel=booking_channel,
                 priority_tier=priority_tier,
-                reason=v.get("reason", "").strip(),
+                reason=v.get("reason", "").strip() or voice_transcript[:500],
+                voice_transcript=voice_transcript,
+                voice_recording_bytes=voice_bytes,
+                voice_recording_name=voice_name,
+                voice_recording_mime=voice_mime,
+                voice_recording_size=voice_size,
+                voice_duration_seconds=voice_duration,
                 status="checked_in" if immediate_checkin else "scheduled",
                 checked_in_at=timezone.now() if immediate_checkin else None,
             )
@@ -293,6 +332,7 @@ class AppointmentListAndBookView(APIView):
                     "service": service.code,
                     "queue_token": apt.queue_token,
                     "immediate_checkin": immediate_checkin,
+                    "has_voice_recording": bool(voice_bytes),
                 },
             )
 
@@ -698,3 +738,42 @@ class ProcessMissedAppointmentsView(APIView):
         facility = None if user.role == UserRole.SYSTEM_ADMIN else user.facility
         summary = mark_missed_appointments(facility=facility, actor=user, request=request)
         return Response(summary)
+
+
+class AppointmentVoiceRecordingView(APIView):
+    """
+    GET /api/v1/appointments/<uuid:pk>/voice-recording/
+    Authorized patient/staff inline playback or download of the voice booking audio.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        apt = get_object_or_404(Appointment.objects.select_related("patient", "facility"), pk=pk)
+        user: User = request.user
+        if user.role == UserRole.PATIENT:
+            if apt.patient_id not in _patient_ids_for_portal_user(user):
+                raise PermissionDenied("You may only listen to voice recordings for your own appointments.")
+        else:
+            if not (
+                user.has_role_permission("appointments:manage")
+                or user.role in (UserRole.SYSTEM_ADMIN, UserRole.LGA_SUPERVISOR)
+            ):
+                raise PermissionDenied("Your role is not authorised to access appointment voice recordings.")
+            if not user.can_access_facility(apt.facility_id):
+                raise PermissionDenied("Facility access boundary: this appointment belongs to another Okene PHC.")
+
+        if not apt.voice_recording_bytes:
+            return Response({"detail": "No voice recording is attached to this appointment."}, status=status.HTTP_404_NOT_FOUND)
+
+        as_download = request.query_params.get("download") == "1"
+        content_type = (apt.voice_recording_mime or "audio/webm").split(";")[0].strip().lower()
+        allow_inline = content_type.startswith("audio/") or content_type.startswith("video/")
+        filename = (apt.voice_recording_name or "voice-booking.webm").replace('"', "").replace("\r", "").replace("\n", "").replace("\\", "_")
+        disp_type = "attachment" if (as_download or not allow_inline) else "inline"
+
+        resp = HttpResponse(bytes(apt.voice_recording_bytes), content_type=content_type)
+        resp["Content-Disposition"] = f'{disp_type}; filename="{filename}"'
+        resp["X-Content-Type-Options"] = "nosniff"
+        resp["Cache-Control"] = "private, max-age=300"
+        return resp

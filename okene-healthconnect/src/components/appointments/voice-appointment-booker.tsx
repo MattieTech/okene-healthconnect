@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CalendarPlus,
@@ -10,9 +11,11 @@ import {
   MicOff,
   PhoneCall,
   RefreshCw,
+  Trash2,
+  Volume2,
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { bookAppointmentAction, type AppointmentActionState } from "@/lib/appointments/actions";
+import { type AppointmentActionState } from "@/lib/appointments/actions";
 import type { FacilitySummary, ServiceCatalogueItem } from "@/lib/appointments/types";
 import type { PatientEhrRecord } from "@/lib/patients/types";
 import { ActionToastFeedback } from "@/components/ui/toast-provider";
@@ -59,6 +62,44 @@ function addDaysIso(baseIso: string, days: number): string {
   const dt = new Date(`${baseIso}T00:00:00`);
   dt.setDate(dt.getDate() + days);
   return dt.toISOString().slice(0, 10);
+}
+
+function pickSupportedMimeType(): string {
+  if (typeof MediaRecorder === "undefined") return "";
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/ogg;codecs=opus",
+    "audio/mp4",
+  ];
+  for (const type of candidates) {
+    if (MediaRecorder.isTypeSupported(type)) return type;
+  }
+  return "";
+}
+
+function extensionForMime(mimeType: string): string {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes("ogg")) return "ogg";
+  if (lower.includes("mp4") || lower.includes("m4a")) return "mp4";
+  if (lower.includes("wav")) return "wav";
+  return "webm";
+}
+
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+function firstApiError(payload: Record<string, unknown> | null, fallback: string): string {
+  if (!payload) return fallback;
+  if (typeof payload.detail === "string" && payload.detail) return payload.detail;
+  for (const val of Object.values(payload)) {
+    if (Array.isArray(val) && typeof val[0] === "string") return val[0];
+    if (typeof val === "string" && val.trim()) return val;
+  }
+  return fallback;
 }
 
 function parseVoiceAppointment(
@@ -147,11 +188,19 @@ export function VoiceAppointmentBooker({
   todayIso: string;
   onSwitchToManual: () => void;
 }) {
+  const router = useRouter();
   const [speechSupported, setSpeechSupported] = useState(true);
+  const [recorderSupported, setRecorderSupported] = useState(true);
   const [listening, setListening] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [transcript, setTranscript] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
   const [hasReviewed, setHasReviewed] = useState(false);
+
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [audioMime, setAudioMime] = useState("audio/webm");
+  const [audioDuration, setAudioDuration] = useState<number | null>(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
 
   const [patientId, setPatientId] = useState(profiles[0]?.id ?? "");
   const [facilityId, setFacilityId] = useState(profiles[0]?.primary_facility?.id ?? "");
@@ -160,92 +209,286 @@ export function VoiceAppointmentBooker({
   const [reason, setReason] = useState("");
   const [isUrgent, setIsUrgent] = useState(false);
 
+  const [bookPending, setBookPending] = useState(false);
+  const [bookState, setBookState] = useState<AppointmentActionState>({ status: "idle" });
+
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const [bookState, bookAction, bookPending] = useActionState<AppointmentActionState, FormData>(
-    bookAppointmentAction,
-    { status: "idle" },
-  );
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const secondsRef = useRef(0);
+  const transcriptRef = useRef("");
 
   useEffect(() => {
     const win = window as WindowWithSpeech;
-    const timer =
-      !win.SpeechRecognition && !win.webkitSpeechRecognition
-        ? window.setTimeout(() => setSpeechSupported(false), 0)
-        : undefined;
+    const hasSpeech = Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+    const hasRecorder =
+      typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof MediaRecorder !== "undefined";
+
+    const t1 = !hasSpeech ? window.setTimeout(() => setSpeechSupported(false), 0) : undefined;
+    const t2 = !hasRecorder ? window.setTimeout(() => setRecorderSupported(false), 0) : undefined;
+
     return () => {
-      if (timer !== undefined) window.clearTimeout(timer);
+      if (t1 !== undefined) window.clearTimeout(t1);
+      if (t2 !== undefined) window.clearTimeout(t2);
+      if (timerRef.current) window.clearInterval(timerRef.current);
       recognitionRef.current?.stop();
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        try {
+          recorderRef.current.stop();
+        } catch {
+          // Ignore already-stopped recorder
+        }
+      }
+      streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
 
-  function applyInterpretation(text: string) {
+  useEffect(() => {
+    return () => {
+      if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+    };
+  }, [audioPreviewUrl]);
+
+  function clearAudioRecording() {
+    setAudioBlob(null);
+    setAudioDuration(null);
+    setAudioPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  }
+
+  function applyInterpretation(text: string, hasAudio = Boolean(audioBlob)) {
     const parsed = parseVoiceAppointment(text, facilities, services, todayIso);
     setIsUrgent(parsed.isUrgent);
     if (parsed.facilityId) setFacilityId(parsed.facilityId);
     if (parsed.serviceId) setServiceId(parsed.serviceId);
     if (parsed.scheduledDate) setScheduledDate(parsed.scheduledDate);
-    setReason(parsed.reason);
-    setHasReviewed(text.trim().length > 0);
+    if (parsed.reason) setReason(parsed.reason);
+    setHasReviewed(text.trim().length > 0 || hasAudio);
   }
 
-  function startListening() {
+  async function startListening() {
     setMicError(null);
-    const win = window as WindowWithSpeech;
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setSpeechSupported(false);
-      setMicError("Voice recognition is not supported in this browser. You can type your request below or switch to Book Manually.");
+    setBookState({ status: "idle" });
+
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      setMicError("Microphone recording requires HTTPS or localhost.");
       return;
     }
 
-    try {
-      const rec = new SpeechRec();
-      rec.lang = "en-NG";
-      rec.continuous = false;
-      rec.interimResults = true;
+    const win = window as WindowWithSpeech;
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    const canRecord =
+      typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof MediaRecorder !== "undefined";
 
-      let latestText = "";
-      rec.onresult = (event) => {
-        let combined = "";
-        for (let i = 0; i < event.results.length; i++) {
-          combined += event.results[i][0].transcript + " ";
-        }
-        latestText = combined.trim();
-        setTranscript(latestText);
-      };
-
-      rec.onerror = (event) => {
-        setListening(false);
-        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          setMicError(
-            "Microphone permission was denied. Please allow microphone access in your browser settings, or use Book Manually.",
-          );
-        } else if (event.error === "no-speech") {
-          setMicError("No speech was heard. Please tap the microphone and speak clearly.");
-        } else {
-          setMicError(`Voice recognition could not complete (${event.error}). Please try again or type below.`);
-        }
-      };
-
-      rec.onend = () => {
-        setListening(false);
-        if (latestText.trim()) {
-          applyInterpretation(latestText);
-        }
-      };
-
-      recognitionRef.current = rec;
-      setListening(true);
-      rec.start();
-    } catch {
-      setListening(false);
-      setMicError("Could not start the microphone. Please check permissions or switch to Book Manually.");
+    if (!canRecord && !SpeechRec) {
+      setRecorderSupported(false);
+      setSpeechSupported(false);
+      setMicError("Voice recording is not supported in this browser. You can type your request below or switch to Book Manually.");
+      return;
     }
+
+    clearAudioRecording();
+    transcriptRef.current = "";
+    setTranscript("");
+    setRecordingSeconds(0);
+    secondsRef.current = 0;
+
+    // 1. Start real audio capture via MediaRecorder
+    if (canRecord) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        streamRef.current = stream;
+        const mimeType = pickSupportedMimeType();
+        const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        recorderRef.current = recorder;
+        chunksRef.current = [];
+
+        recorder.ondataavailable = (evt) => {
+          if (evt.data && evt.data.size > 0) {
+            chunksRef.current.push(evt.data);
+          }
+        };
+
+        recorder.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          streamRef.current = null;
+          if (timerRef.current) {
+            window.clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
+          setListening(false);
+
+          const finalMime = (recorder.mimeType || mimeType || "audio/webm").split(";")[0].trim();
+          const blob = new Blob(chunksRef.current, { type: finalMime });
+          if (blob.size > 0) {
+            setAudioBlob(blob);
+            setAudioMime(finalMime);
+            const dur = Math.max(1, secondsRef.current);
+            setAudioDuration(dur);
+            const nextUrl = URL.createObjectURL(blob);
+            setAudioPreviewUrl((prev) => {
+              if (prev) URL.revokeObjectURL(prev);
+              return nextUrl;
+            });
+            applyInterpretation(transcriptRef.current, true);
+          } else if (transcriptRef.current.trim()) {
+            applyInterpretation(transcriptRef.current, false);
+          }
+        };
+
+        recorder.start(250);
+        timerRef.current = window.setInterval(() => {
+          secondsRef.current += 1;
+          setRecordingSeconds(secondsRef.current);
+          if (secondsRef.current >= 180) {
+            stopListening();
+          }
+        }, 1000);
+      } catch (err) {
+        const msg =
+          err instanceof DOMException && err.name === "NotAllowedError"
+            ? "Microphone permission was denied. Please allow microphone access in your browser settings, or use Book Manually."
+            : err instanceof DOMException && err.name === "NotFoundError"
+              ? "No microphone was found on this device."
+              : "Could not start the microphone. Please check permissions or switch to Book Manually.";
+        setMicError(msg);
+        return;
+      }
+    }
+
+    // 2. Simultaneously run SpeechRecognition for live transcription (when supported)
+    if (SpeechRec) {
+      try {
+        const rec = new SpeechRec();
+        rec.lang = "en-NG";
+        rec.continuous = true;
+        rec.interimResults = true;
+
+        rec.onresult = (event) => {
+          let combined = "";
+          for (let i = 0; i < event.results.length; i++) {
+            combined += event.results[i][0].transcript + " ";
+          }
+          const cleaned = combined.trim();
+          transcriptRef.current = cleaned;
+          setTranscript(cleaned);
+        };
+
+        rec.onerror = (event) => {
+          if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            if (!canRecord) {
+              setMicError(
+                "Microphone permission was denied. Please allow microphone access in your browser settings, or use Book Manually.",
+              );
+            }
+          } else if (event.error !== "no-speech" && event.error !== "aborted" && !canRecord) {
+            setMicError(`Voice recognition could not complete (${event.error}). Please try again or type below.`);
+          }
+        };
+
+        rec.onend = () => {
+          if (!canRecord) {
+            setListening(false);
+            if (transcriptRef.current.trim()) {
+              applyInterpretation(transcriptRef.current, false);
+            }
+          }
+        };
+
+        recognitionRef.current = rec;
+        rec.start();
+      } catch {
+        // Non-fatal if MediaRecorder is still capturing audio
+      }
+    }
+
+    setListening(true);
   }
 
   function stopListening() {
-    recognitionRef.current?.stop();
-    setListening(false);
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore already-stopped recognition
+      }
+    }
+    if (recorderRef.current && recorderRef.current.state === "recording") {
+      try {
+        recorderRef.current.requestData();
+      } catch {
+        // Not supported on all browsers
+      }
+      recorderRef.current.stop();
+    } else {
+      setListening(false);
+      if (timerRef.current) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (bookPending) return;
+
+    if (!serviceId || !scheduledDate) {
+      setBookState({ status: "error", message: "Service category and appointment date are required." });
+      return;
+    }
+
+    setBookPending(true);
+    setBookState({ status: "idle" });
+
+    try {
+      const formData = new FormData();
+      formData.append("booking_channel", "patient_voice");
+      if (patientId) formData.append("patient_id", patientId);
+      if (facilityId) formData.append("facility_id", facilityId);
+      formData.append("service_id", serviceId);
+      formData.append("scheduled_date", scheduledDate);
+      formData.append("reason", reason.trim() || transcript.trim());
+      formData.append("voice_transcript", transcript.trim());
+
+      if (audioBlob) {
+        const ext = extensionForMime(audioMime);
+        const file = new File([audioBlob], `voice-booking.${ext}`, { type: audioMime });
+        formData.append("voice_recording", file);
+        if (audioDuration) {
+          formData.append("voice_duration_seconds", String(audioDuration));
+        }
+      }
+
+      const res = await fetch("/api/appointments/", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+
+      if (!res.ok) {
+        setBookState({ status: "error", message: firstApiError(payload, "Could not book appointment.") });
+        return;
+      }
+
+      const tokenText =
+        typeof payload?.queue_token === "string" && payload.queue_token ? ` (Token: ${payload.queue_token})` : "";
+      const voiceNoteText = audioBlob ? " Voice recording and transcription sent." : "";
+      setBookState({ status: "success", message: `Appointment saved${tokenText}.${voiceNoteText}` });
+      router.refresh();
+    } catch {
+      setBookState({ status: "error", message: "Unable to reach the appointment server. Please try again." });
+    } finally {
+      setBookPending(false);
+    }
   }
 
   const missingFields: string[] = [];
@@ -274,22 +517,31 @@ export function VoiceAppointmentBooker({
         </button>
 
         <h3 className="mt-5 text-xl font-extrabold text-ink">
-          {listening ? "Listening… Tap to Stop" : "Tap the Microphone & Speak Naturally"}
+          {listening
+            ? `Recording… ${formatDuration(recordingSeconds)} (Tap to Stop)`
+            : "Tap the Microphone & Speak Naturally"}
         </h3>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-          Tell us which health centre you want to visit, when you want to go, and why. For example:{" "}
+          Your voice recording and its transcription will both be sent to the clinic. For example:{" "}
           <span className="font-semibold text-ink">
             &ldquo;I want to visit Bariki Health Centre tomorrow because I have a headache.&rdquo;
           </span>
         </p>
 
-        {!speechSupported && (
+        {!recorderSupported && (
           <div className="mt-4 max-w-md rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">
-            Your browser does not support automatic voice recognition. You can type what you would like to say below, or{" "}
+            Audio recording is not supported in this browser. You can type what you would like to say below, or{" "}
             <button type="button" onClick={onSwitchToManual} className="underline">
               switch to Book Manually
             </button>
             .
+          </div>
+        )}
+
+        {recorderSupported && !speechSupported && (
+          <div className="mt-4 max-w-md rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">
+            Your voice recording will still be captured and sent, though automatic live transcription is unavailable in
+            this browser. You can also type a short transcription below.
           </div>
         )}
 
@@ -301,6 +553,27 @@ export function VoiceAppointmentBooker({
             {micError}
           </div>
         )}
+
+        {audioPreviewUrl && (
+          <div className="mt-5 w-full max-w-md rounded-2xl border border-berry/25 bg-white p-4 text-left shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-berry">
+                <Volume2 className="size-4" aria-hidden="true" />
+                Voice Recording Ready
+                {audioDuration ? ` (${formatDuration(audioDuration)})` : ""}
+              </span>
+              <button
+                type="button"
+                onClick={clearAudioRecording}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted hover:bg-soft hover:text-rose-700"
+              >
+                <Trash2 className="size-3.5" />
+                Remove
+              </button>
+            </div>
+            <audio controls src={audioPreviewUrl} className="mt-2.5 w-full" />
+          </div>
+        )}
       </div>
 
       {/* Editable Transcription Box */}
@@ -308,12 +581,12 @@ export function VoiceAppointmentBooker({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="voice-transcript" className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
             <Edit3 className="size-4 text-berry" aria-hidden="true" />
-            What You Said (Review or Edit)
+            Voice Transcription (Sent with Your Voice Recording)
           </label>
           <button
             type="button"
             onClick={() => applyInterpretation(transcript)}
-            disabled={!transcript.trim()}
+            disabled={!transcript.trim() && !audioBlob}
             className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-warm px-3.5 text-xs font-bold text-berry hover:bg-soft disabled:opacity-50"
           >
             <RefreshCw className="size-3.5" />
@@ -361,9 +634,7 @@ export function VoiceAppointmentBooker({
 
       {/* Interpreted Appointment Details for Confirmation */}
       {hasReviewed && (
-        <form action={bookAction} className="space-y-4 rounded-3xl border border-berry/25 bg-white p-5 shadow-soft sm:p-6">
-          <input type="hidden" name="booking_channel" value="patient_voice" />
-
+        <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-berry/25 bg-white p-5 shadow-soft sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="inline-flex items-center gap-2 text-base font-extrabold text-ink">
               <CheckCircle2 className="size-5 text-emerald-600" aria-hidden="true" />
@@ -483,7 +754,7 @@ export function VoiceAppointmentBooker({
               className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-berry px-6 text-sm font-bold text-white shadow-soft hover:bg-berry-dark disabled:opacity-60"
             >
               <CalendarPlus className="size-5" />
-              {bookPending ? "Saving Appointment…" : "Confirm & Book Appointment"}
+              {bookPending ? "Sending Voice & Saving…" : "Confirm & Book Appointment"}
             </button>
           </div>
         </form>

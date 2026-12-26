@@ -46,6 +46,12 @@ class Appointment(models.Model):
     queue_number = models.PositiveIntegerField(null=True, blank=True)
     queue_token = models.CharField(max_length=20, blank=True, default="")
     reason = models.TextField(blank=True, default="")
+    voice_transcript = models.TextField(blank=True, default="")
+    voice_recording_bytes = models.BinaryField(null=True, blank=True)
+    voice_recording_name = models.CharField(max_length=255, blank=True, default="")
+    voice_recording_mime = models.CharField(max_length=120, blank=True, default="")
+    voice_recording_size = models.PositiveIntegerField(null=True, blank=True)
+    voice_duration_seconds = models.PositiveSmallIntegerField(null=True, blank=True)
     status = models.CharField(max_length=24, choices=STATUS_CHOICES, default="scheduled", db_index=True)
 
     checked_in_at = models.DateTimeField(null=True, blank=True)

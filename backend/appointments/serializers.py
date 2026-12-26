@@ -26,6 +26,8 @@ class AppointmentReadSerializer(serializers.ModelSerializer):
     consultation_minutes = serializers.FloatField(read_only=True)
     current_wait_minutes = serializers.SerializerMethodField()
     queue_position = serializers.SerializerMethodField()
+    has_voice_recording = serializers.SerializerMethodField()
+    voice_recording_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Appointment
@@ -54,6 +56,12 @@ class AppointmentReadSerializer(serializers.ModelSerializer):
             "queue_token",
             "queue_position",
             "reason",
+            "voice_transcript",
+            "has_voice_recording",
+            "voice_recording_url",
+            "voice_recording_mime",
+            "voice_recording_size",
+            "voice_duration_seconds",
             "status",
             "status_label",
             "checked_in_at",
@@ -77,6 +85,14 @@ class AppointmentReadSerializer(serializers.ModelSerializer):
         positions: dict[str, int] = self.context.get("queue_positions") or {}
         return positions.get(str(obj.id))
 
+    def get_has_voice_recording(self, obj: Appointment) -> bool:
+        return bool(obj.voice_recording_bytes)
+
+    def get_voice_recording_url(self, obj: Appointment) -> str | None:
+        if obj.voice_recording_bytes:
+            return f"/api/v1/appointments/{obj.id}/voice-recording/"
+        return None
+
 
 class AppointmentCreateSerializer(serializers.Serializer):
     patient_id = serializers.UUIDField(required=False, allow_null=True)
@@ -95,6 +111,8 @@ class AppointmentCreateSerializer(serializers.Serializer):
         default="staff_assisted",
     )
     reason = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
+    voice_transcript = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
+    voice_duration_seconds = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=3600)
     immediate_checkin = serializers.BooleanField(required=False, default=False)
 
     def validate_scheduled_date(self, value: date) -> date:

@@ -35,6 +35,7 @@ import type {
 } from "@/lib/appointments/types";
 import type { PatientListItem } from "@/lib/patients/types";
 import { ActionToastFeedback } from "@/components/ui/toast-provider";
+import { AppointmentVoiceAttachment } from "@/components/appointments/appointment-voice-attachment";
 
 const PRIORITY_BADGE_STYLES: Record<string, string> = {
   emergency: "bg-berry text-white",
@@ -488,6 +489,7 @@ export function StaffQueueWorkspace({
                       {apt.patient_number} · {apt.service_name}
                     </p>
                   </div>
+                  <AppointmentVoiceAttachment apt={apt} />
                   <AppointmentRowActions apt={apt} isClinical={isClinical} todayIso={todayIso} />
                 </div>
               ))}
@@ -559,6 +561,7 @@ export function StaffQueueWorkspace({
                     )}
                   </div>
 
+                  <AppointmentVoiceAttachment apt={apt} />
                   <AppointmentRowActions apt={apt} isClinical={isClinical} todayIso={todayIso} />
                 </article>
               ))}
@@ -597,6 +600,7 @@ export function StaffQueueWorkspace({
                     {apt.waiting_minutes !== null ? ` · Wait: ${apt.waiting_minutes}m` : ""}
                     {apt.consultation_minutes !== null ? ` · Consult: ${apt.consultation_minutes}m` : ""}
                   </p>
+                  <AppointmentVoiceAttachment apt={apt} />
                 </div>
 
                 <AppointmentRowActions apt={apt} isClinical={isClinical} todayIso={todayIso} />
