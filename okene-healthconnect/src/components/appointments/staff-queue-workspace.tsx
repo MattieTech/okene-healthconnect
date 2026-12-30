@@ -581,8 +581,8 @@ export function StaffQueueWorkspace({
         ) : (
           <div className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line">
             {otherAppointments.map((apt) => (
-              <div key={apt.id} className="space-y-3 bg-white p-4 sm:flex sm:items-center sm:justify-between sm:space-y-0">
-                <div>
+              <div key={apt.id} className="space-y-3 bg-white p-4 sm:flex sm:items-start sm:justify-between sm:gap-5 sm:space-y-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-bold text-berry">
                       {apt.queue_token || apt.scheduled_time || "UNASSIGNED"}

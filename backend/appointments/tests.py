@@ -224,14 +224,64 @@ class ModuleBSmartAppointmentAndQueueTests(TestCase):
         self.assertIn("headache since yesterday", data["voice_transcript"])
         self.assertEqual(data["voice_recording_url"], f"/api/v1/appointments/{data['id']}/voice-recording/")
 
-        # Patient can stream their own voice recording
+        # Patient can stream their own voice recording with Range headers
         audio_res = self.client.get(data["voice_recording_url"])
         self.assertEqual(audio_res.status_code, 200)
         self.assertEqual(audio_res.content, audio_payload)
         self.assertEqual(audio_res["Content-Type"], "audio/webm")
+        self.assertEqual(audio_res["Accept-Ranges"], "bytes")
+        self.assertEqual(audio_res["Content-Length"], str(len(audio_payload)))
+
+        # HEAD request returns headers without body
+        head_res = self.client.head(data["voice_recording_url"])
+        self.assertEqual(head_res.status_code, 200)
+        self.assertEqual(head_res["Accept-Ranges"], "bytes")
+        self.assertEqual(head_res["Content-Length"], str(len(audio_payload)))
+
+        # HTTP Range (206 Partial Content) for seeking and Safari/mobile playback
+        range_res = self.client.get(data["voice_recording_url"], HTTP_RANGE="bytes=0-9")
+        self.assertEqual(range_res.status_code, 206)
+        self.assertEqual(range_res.content, audio_payload[:10])
+        self.assertEqual(range_res["Content-Range"], f"bytes 0-9/{len(audio_payload)}")
+        self.assertEqual(range_res["Content-Length"], "10")
+
+        # Out-of-bounds Range returns 416
+        bad_range = self.client.get(data["voice_recording_url"], HTTP_RANGE="bytes=99999-100000")
+        self.assertEqual(bad_range.status_code, 416)
 
         # Facility nurse can also stream the patient's voice recording
         self._auth_as("nurse@demo.okenehealth.ng")
         staff_audio_res = self.client.get(data["voice_recording_url"])
         self.assertEqual(staff_audio_res.status_code, 200)
         self.assertEqual(staff_audio_res.content, audio_payload)
+
+        # Unauthenticated request is rejected
+        self.client.credentials()
+        unauth_res = self.client.get(data["voice_recording_url"])
+        self.assertEqual(unauth_res.status_code, 401)
+
+    def test_voice_recording_repairs_missing_ebml_leading_byte(self):
+        """Legacy/corrupted WebM recordings missing leading 0x1a byte are transparently repaired when served."""
+        agassa = Facility.objects.get(code="OKN-AGASSA-PHC")
+        gopd = ServiceCatalogue.objects.get(code="SRV-GOPD")
+        amina = Patient.objects.get(first_name="Amina", last_name="Bello")
+        truncated_webm = b"\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\x82\x84webm"
+        apt = Appointment.objects.create(
+            patient=amina,
+            facility=agassa,
+            service=gopd,
+            scheduled_date=self.today + timedelta(days=2),
+            booking_channel="patient_voice",
+            voice_recording_bytes=truncated_webm,
+            voice_recording_mime="audio/webm",
+            voice_recording_name="voice-booking.webm",
+            voice_recording_size=len(truncated_webm),
+            voice_duration_seconds=4,
+        )
+
+        self._auth_as("patient@demo.okenehealth.ng")
+        res = self.client.get(f"/api/v1/appointments/{apt.id}/voice-recording/")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.content.startswith(b"\x1a\x45\xdf\xa3"))
+        self.assertEqual(res["Content-Type"], "audio/webm")
+        self.assertEqual(res["Content-Length"], str(len(truncated_webm) + 1))

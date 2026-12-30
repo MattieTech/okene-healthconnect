@@ -56,9 +56,13 @@ async function handleProxy(
       rawBody = new Uint8Array(await request.arrayBuffer());
     }
 
+    const rangeHeader = request.headers.get("range");
     const sendUpstream = async (bearer: string): Promise<Response> => {
       const headers = new Headers();
       headers.set("Authorization", `Bearer ${bearer}`);
+      if (rangeHeader) {
+        headers.set("Range", rangeHeader);
+      }
       if (rawBody && rawBody.byteLength > 0) {
         headers.set("Content-Type", contentType || "application/json");
       }
@@ -88,13 +92,24 @@ async function handleProxy(
     const resHeaders = new Headers();
     const upstreamType = upstreamRes.headers.get("content-type") || "application/json";
     resHeaders.set("Content-Type", upstreamType);
-    const disposition = upstreamRes.headers.get("content-disposition");
-    if (disposition) resHeaders.set("Content-Disposition", disposition);
-    const cacheControl = upstreamRes.headers.get("cache-control");
-    if (cacheControl) resHeaders.set("Cache-Control", cacheControl);
+    const passthroughHeaders = [
+      "content-disposition",
+      "cache-control",
+      "content-length",
+      "accept-ranges",
+      "content-range",
+      "etag",
+    ];
+    for (const key of passthroughHeaders) {
+      const val = upstreamRes.headers.get(key);
+      if (val) resHeaders.set(key, val);
+    }
     resHeaders.set("X-Content-Type-Options", "nosniff");
 
-    const buf = await upstreamRes.arrayBuffer();
+    const buf = request.method === "HEAD" ? null : await upstreamRes.arrayBuffer();
+    if (buf && !resHeaders.has("content-length")) {
+      resHeaders.set("Content-Length", String(buf.byteLength));
+    }
     const response = new NextResponse(buf, {
       status: upstreamRes.status,
       headers: resHeaders,
@@ -117,6 +132,10 @@ async function handleProxy(
 }
 
 export async function GET(request: NextRequest, context: { params: Promise<{ path?: string[] }> }) {
+  return handleProxy(request, context);
+}
+
+export async function HEAD(request: NextRequest, context: { params: Promise<{ path?: string[] }> }) {
   return handleProxy(request, context);
 }
 

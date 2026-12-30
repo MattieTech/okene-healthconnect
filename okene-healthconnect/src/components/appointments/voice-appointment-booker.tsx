@@ -14,13 +14,13 @@ import {
   MicOff,
   PhoneCall,
   Trash2,
-  Volume2,
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { type AppointmentActionState } from "@/lib/appointments/actions";
 import type { FacilitySummary, ServiceCatalogueItem } from "@/lib/appointments/types";
 import type { PatientEhrRecord } from "@/lib/patients/types";
 import { ActionToastFeedback } from "@/components/ui/toast-provider";
+import { VoiceAudioPlayer } from "@/components/appointments/voice-audio-player";
 
 type SpeechRecognitionAlternativeLike = { transcript: string };
 type SpeechRecognitionResultLike = { isFinal: boolean; 0: SpeechRecognitionAlternativeLike };
@@ -335,7 +335,7 @@ export function VoiceAppointmentBooker({
         }
       }
 
-      const res = await fetch("/api/appointments/", {
+      const res = await fetch("/api/appointments", {
         method: "POST",
         body: formData,
       });
@@ -678,23 +678,24 @@ export function VoiceAppointmentBooker({
         )}
 
         {audioPreviewUrl && (
-          <div className="mt-5 w-full max-w-md rounded-2xl border border-berry/25 bg-white p-4 text-left shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-berry">
-                <Volume2 className="size-4" aria-hidden="true" />
-                Recorded Voice Note
-                {audioDuration ? ` (${formatDuration(audioDuration)})` : ""}
-              </span>
-              <button
-                type="button"
-                onClick={clearAudioRecording}
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-muted hover:bg-soft hover:text-rose-700"
-              >
-                <Trash2 className="size-3.5" />
-                Clear
-              </button>
-            </div>
-            <audio controls src={audioPreviewUrl} className="mt-2.5 w-full" />
+          <div className="mt-5 w-full max-w-md text-left">
+            <VoiceAudioPlayer
+              src={audioPreviewUrl}
+              durationSeconds={audioDuration}
+              mimeType={audioMime}
+              label="Recorded Voice Note"
+              subtitle="Tap play to review your message"
+              headerAction={
+                <button
+                  type="button"
+                  onClick={clearAudioRecording}
+                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-muted transition-colors hover:bg-soft hover:text-rose-700"
+                >
+                  <Trash2 className="size-3" aria-hidden="true" />
+                  Clear
+                </button>
+              }
+            />
 
             {bookState.status === "error" && (
               <button

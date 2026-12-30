@@ -39,6 +39,71 @@ ALLOWED_VOICE_EXTENSIONS = {".webm", ".ogg", ".mp3", ".m4a", ".wav", ".mp4", ".a
 ALLOWED_VOICE_MIME_PREFIXES = ("audio/", "video/webm", "video/mp4")
 
 
+def _normalize_voice_audio_bytes(raw: bytes, content_type: str) -> tuple[bytes, str]:
+    """
+    Ensure stored/served audio bytes have a valid container header and accurate MIME type.
+    Repairs WebM blobs whose leading 0x1a EBML magic byte was dropped (starts with 0x45 0xdf 0xa3).
+    """
+    data = bytes(raw)
+    mime = (content_type or "").split(";")[0].strip().lower()
+
+    if data.startswith(b"\x45\xdf\xa3"):
+        data = b"\x1a" + data
+        if not mime or mime == "application/octet-stream":
+            mime = "audio/webm"
+
+    if not mime or mime == "application/octet-stream":
+        if data.startswith(b"\x1a\x45\xdf\xa3"):
+            mime = "audio/webm"
+        elif data.startswith(b"OggS"):
+            mime = "audio/ogg"
+        elif len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+            mime = "audio/wav"
+        elif len(data) >= 8 and data[4:8] == b"ftyp":
+            mime = "audio/mp4"
+        elif data.startswith(b"ID3") or data.startswith(b"\xff\xfb") or data.startswith(b"\xff\xf3"):
+            mime = "audio/mpeg"
+        else:
+            mime = "audio/webm"
+
+    if mime == "video/webm":
+        mime = "audio/webm"
+    elif mime == "video/mp4":
+        mime = "audio/mp4"
+
+    return data, mime
+
+
+def _parse_single_byte_range(range_header: str, total_length: int) -> tuple[int, int] | None:
+    """Parse an RFC 7233 single byte range header (e.g. 'bytes=0-1023', 'bytes=0-', 'bytes=-500')."""
+    if not range_header or not range_header.strip().lower().startswith("bytes="):
+        return None
+    spec = range_header.strip()[6:].split(",")[0].strip()
+    if "-" not in spec:
+        return None
+    start_str, end_str = spec.split("-", 1)
+    start_str = start_str.strip()
+    end_str = end_str.strip()
+    try:
+        if start_str == "":
+            # Suffix range: last N bytes
+            suffix = int(end_str)
+            if suffix <= 0:
+                return None
+            start = max(total_length - suffix, 0)
+            end = total_length - 1
+        else:
+            start = int(start_str)
+            end = int(end_str) if end_str != "" else total_length - 1
+    except ValueError:
+        return None
+
+    if start < 0 or start >= total_length or end < start:
+        return None
+    end = min(end, total_length - 1)
+    return start, end
+
+
 def _parse_date_param(raw: str | None, fallback: date | None = None) -> date | None:
     if not raw or not raw.strip():
         return fallback
@@ -270,9 +335,17 @@ class AppointmentListAndBookView(APIView):
             if not (content_type.startswith(ALLOWED_VOICE_MIME_PREFIXES) or (content_type == "application/octet-stream" and ext in ALLOWED_VOICE_EXTENSIONS)):
                 raise ValidationError({"voice_recording": "Unsupported voice recording MIME type."})
             voice_name = os.path.basename(voice_file.name or "voice-booking.webm")[:255]
-            voice_mime = content_type[:120]
-            voice_size = voice_file.size
-            voice_bytes = voice_file.read()
+            if hasattr(voice_file, "seek"):
+                try:
+                    voice_file.seek(0)
+                except Exception:
+                    pass
+            raw_voice_bytes = voice_file.read()
+            if not raw_voice_bytes:
+                raise ValidationError({"voice_recording": "Voice recording file is empty. Please record again."})
+            voice_bytes, normalized_mime = _normalize_voice_audio_bytes(raw_voice_bytes, content_type)
+            voice_mime = normalized_mime[:120]
+            voice_size = len(voice_bytes)
             if user.role == UserRole.PATIENT and booking_channel == "patient_portal":
                 booking_channel = "patient_voice"
 
@@ -653,6 +726,12 @@ class RescheduleAppointmentView(APIView):
                 booking_channel="patient_portal" if user.role == UserRole.PATIENT else "staff_assisted",
                 priority_tier="vulnerable" if apt.patient.is_vulnerable_priority else "scheduled",
                 reason=v.get("reason") or apt.reason,
+                voice_transcript=apt.voice_transcript,
+                voice_recording_bytes=apt.voice_recording_bytes,
+                voice_recording_name=apt.voice_recording_name,
+                voice_recording_mime=apt.voice_recording_mime,
+                voice_recording_size=apt.voice_recording_size,
+                voice_duration_seconds=apt.voice_duration_seconds,
                 status="scheduled",
                 rescheduled_from=apt,
             )
@@ -742,13 +821,14 @@ class ProcessMissedAppointmentsView(APIView):
 
 class AppointmentVoiceRecordingView(APIView):
     """
-    GET /api/v1/appointments/<uuid:pk>/voice-recording/
-    Authorized patient/staff inline playback or download of the voice booking audio.
+    GET / HEAD /api/v1/appointments/<uuid:pk>/voice-recording/
+    Authorized patient/staff inline playback or download of the voice booking audio,
+    with HTTP Range (206 Partial Content) support for cross-browser and mobile seeking.
     """
 
     permission_classes = [permissions.IsAuthenticated]
 
-    def get(self, request, pk):
+    def _get_authorized_audio(self, request, pk):
         apt = get_object_or_404(Appointment.objects.select_related("patient", "facility"), pk=pk)
         user: User = request.user
         if user.role == UserRole.PATIENT:
@@ -764,15 +844,67 @@ class AppointmentVoiceRecordingView(APIView):
                 raise PermissionDenied("Facility access boundary: this appointment belongs to another Okene PHC.")
 
         if not apt.voice_recording_bytes:
-            return Response({"detail": "No voice recording is attached to this appointment."}, status=status.HTTP_404_NOT_FOUND)
+            return None, None, None, None
+
+        audio_bytes, content_type = _normalize_voice_audio_bytes(
+            bytes(apt.voice_recording_bytes),
+            apt.voice_recording_mime or "audio/webm",
+        )
+        filename = (
+            (apt.voice_recording_name or "voice-booking.webm")
+            .replace('"', "")
+            .replace("\r", "")
+            .replace("\n", "")
+            .replace("\\", "_")
+        )
+        return apt, audio_bytes, content_type, filename
+
+    def head(self, request, pk):
+        apt, audio_bytes, content_type, filename = self._get_authorized_audio(request, pk)
+        if not apt or not audio_bytes:
+            return Response(
+                {"detail": "No voice recording is attached to this appointment."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        resp = HttpResponse(status=status.HTTP_200_OK, content_type=content_type)
+        resp["Content-Length"] = str(len(audio_bytes))
+        resp["Accept-Ranges"] = "bytes"
+        resp["Content-Disposition"] = f'inline; filename="{filename}"'
+        resp["X-Content-Type-Options"] = "nosniff"
+        resp["Cache-Control"] = "private, max-age=300"
+        return resp
+
+    def get(self, request, pk):
+        apt, audio_bytes, content_type, filename = self._get_authorized_audio(request, pk)
+        if not apt or not audio_bytes:
+            return Response(
+                {"detail": "No voice recording is attached to this appointment."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         as_download = request.query_params.get("download") == "1"
-        content_type = (apt.voice_recording_mime or "audio/webm").split(";")[0].strip().lower()
         allow_inline = content_type.startswith("audio/") or content_type.startswith("video/")
-        filename = (apt.voice_recording_name or "voice-booking.webm").replace('"', "").replace("\r", "").replace("\n", "").replace("\\", "_")
         disp_type = "attachment" if (as_download or not allow_inline) else "inline"
+        total_length = len(audio_bytes)
 
-        resp = HttpResponse(bytes(apt.voice_recording_bytes), content_type=content_type)
+        range_header = request.META.get("HTTP_RANGE", "").strip()
+        if range_header and not as_download:
+            byte_range = _parse_single_byte_range(range_header, total_length)
+            if byte_range is None:
+                resp = HttpResponse(status=status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE)
+                resp["Content-Range"] = f"bytes */{total_length}"
+                resp["Accept-Ranges"] = "bytes"
+                return resp
+            start, end = byte_range
+            chunk = audio_bytes[start : end + 1]
+            resp = HttpResponse(chunk, status=status.HTTP_206_PARTIAL_CONTENT, content_type=content_type)
+            resp["Content-Range"] = f"bytes {start}-{end}/{total_length}"
+            resp["Content-Length"] = str(len(chunk))
+        else:
+            resp = HttpResponse(audio_bytes, status=status.HTTP_200_OK, content_type=content_type)
+            resp["Content-Length"] = str(total_length)
+
+        resp["Accept-Ranges"] = "bytes"
         resp["Content-Disposition"] = f'{disp_type}; filename="{filename}"'
         resp["X-Content-Type-Options"] = "nosniff"
         resp["Cache-Control"] = "private, max-age=300"
